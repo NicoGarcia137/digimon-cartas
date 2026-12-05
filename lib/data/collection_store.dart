@@ -76,6 +76,55 @@ class Deck {
   final String? coverCardId;
 }
 
+/// A card the user wants to buy.
+class Wish {
+  const Wish({
+    required this.cardId,
+    required this.code,
+    required this.label,
+    this.imageUrl,
+    this.quantity = 1,
+    this.blueprintId,
+    this.link = '',
+    this.priceCents,
+    this.currency,
+  });
+
+  final String cardId;
+  final String code;
+  final String label;
+  final String? imageUrl;
+  final int quantity;
+
+  /// CardTrader product number and the link it came from.
+  final int? blueprintId;
+  final String link;
+
+  /// Last CardTrader Near Mint unit price.
+  final int? priceCents;
+  final String? currency;
+
+  Wish copyWith({
+    int? quantity,
+    int? blueprintId,
+    String? link,
+    (int?, String?) Function()? price,
+  }) {
+    final (cents, money) = price == null ? (priceCents, currency) : price();
+    return Wish(
+      cardId: cardId,
+      code: code,
+      label: label,
+      imageUrl: imageUrl,
+      quantity: quantity ?? this.quantity,
+      blueprintId: blueprintId ?? this.blueprintId,
+      link: link ?? this.link,
+      priceCents: cents,
+      currency: money,
+    );
+  }
+}
+
 /// Everything the user owns and has configured.
 class CollectionData {
   const CollectionData({
@@ -87,6 +136,7 @@ class CollectionData {
     this.cards = const {},
     this.tags = const {},
     this.decks = const [],
+    this.wishlist = const [],
     this.fallbackContainerId,
     this.saleContainerId,
     this.saleThresholdUsd,
@@ -107,6 +157,7 @@ class CollectionData {
   final Map<String, StoredCard> cards;
 
   final List<Deck> decks;
+  final List<Wish> wishlist;
 
   /// The user's own labels, keyed by card version id.
   final Map<String, List<String>> tags;
@@ -125,6 +176,7 @@ class CollectionData {
     Map<String, StoredCard>? cards,
     Map<String, List<String>>? tags,
     List<Deck>? decks,
+    List<Wish>? wishlist,
     String? fallbackContainerId,
     String? saleContainerId,
     double? Function()? saleThresholdUsd,
@@ -137,6 +189,7 @@ class CollectionData {
     cards: cards ?? this.cards,
     tags: tags ?? this.tags,
     decks: decks ?? this.decks,
+    wishlist: wishlist ?? this.wishlist,
     fallbackContainerId: fallbackContainerId ?? this.fallbackContainerId,
     saleContainerId: saleContainerId ?? this.saleContainerId,
     saleThresholdUsd: saleThresholdUsd == null
@@ -190,6 +243,20 @@ class CollectionStore {
     ],
     'overrides': data.overrides,
     'tags': data.tags,
+    'wishlist': [
+      for (final w in data.wishlist)
+        {
+          'cardId': w.cardId,
+          'code': w.code,
+          'label': w.label,
+          'imageUrl': w.imageUrl,
+          'quantity': w.quantity,
+          'blueprintId': w.blueprintId,
+          'link': w.link,
+          'priceCents': w.priceCents,
+          'currency': w.currency,
+        },
+    ],
     'decks': [
       for (final d in data.decks)
         {
@@ -261,6 +328,20 @@ class CollectionStore {
         ),
     ],
     overrides: Map<String, String>.from(json['overrides'] as Map),
+    wishlist: [
+      for (final w in json['wishlist'] as List? ?? const [])
+        Wish(
+          cardId: w['cardId'] as String,
+          code: w['code'] as String,
+          label: w['label'] as String,
+          imageUrl: w['imageUrl'] as String?,
+          quantity: w['quantity'] as int,
+          blueprintId: w['blueprintId'] as int?,
+          link: w['link'] as String? ?? '',
+          priceCents: w['priceCents'] as int?,
+          currency: w['currency'] as String?,
+        ),
+    ],
     decks: [
       for (final d in json['decks'] as List? ?? const [])
         Deck(

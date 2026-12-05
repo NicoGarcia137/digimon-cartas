@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:digimon_cartas/app/recommend.dart';
 import 'package:digimon_cartas/data/card_catalog.dart';
+import 'package:digimon_cartas/data/cardtrader.dart';
 import 'package:digimon_cartas/data/collection_store.dart';
 import 'package:digimon_cartas/domain/container.dart';
 import 'package:digimon_cartas/domain/routing.dart';
 import 'package:digimon_cartas/ui/app.dart';
 import 'package:digimon_cartas/ui/cover_dialog.dart';
+import 'package:digimon_cartas/ui/wishlist_page.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSearchTextField;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -402,6 +404,55 @@ void main() {
     await tester.tap(find.text('Eosmon'));
     await tester.pumpAndSettle();
     expect(find.text('50 x Eosmon card'), findsOneWidget);
+  });
+
+  testWidgets('the wishlist counts, prices and exports', (tester) async {
+    String? shared;
+    await tester.pumpWidget(
+      DigimonApp(
+        store: MemoryStore(
+          const CollectionData(
+            wishlist: [
+              Wish(cardId: '1', code: 'BT22-043', label: 'Terriermon'),
+            ],
+          ),
+        ),
+        findVersions: (_) async => const [],
+        searchCards: (_, _) async => const [],
+        coverSource: noCovers,
+        scanText: (_) async => null,
+        arsPerUsd: () async => 1000,
+        shop: Shop(
+          price: (_, _) async => const ShopPrice(90, 'EUR'),
+          readToken: () async => 'abc',
+          saveToken: (_) async {},
+          arsRates: () async => {'EUR': 1785},
+          share: (csv) async => shared = csv,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wishlist'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('One more BT22-043'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 x Terriermon'), findsOneWidget);
+
+    await tester.tap(find.text('2 x Terriermon'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).last,
+      'https://www.cardtrader.com/es-ES/cards/343117-terriermon',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Update prices'));
+    await tester.pumpAndSettle();
+    expect(find.text('NM 0.90 EUR each'), findsOneWidget);
+
+    await tester.tap(find.text('Export to Excel'));
+    await tester.pumpAndSettle();
+    expect(shared, contains('BT22-043;Terriermon;2;0,90;EUR;1,80;3213;'));
   });
 
   testWidgets('a new box can be created in Setup', (tester) async {

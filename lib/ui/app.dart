@@ -3,6 +3,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../app/recommend.dart';
+import '../app/wishlist.dart';
 import '../data/card_catalog.dart';
 import '../data/collection_store.dart';
 import 'add_page.dart';
@@ -13,6 +14,7 @@ import 'decks_page.dart';
 import 'recommend_page.dart';
 import 'setup_page.dart';
 import 'theme.dart';
+import 'wishlist_page.dart';
 
 typedef FindVersions = Future<List<CardVersion>> Function(String code);
 
@@ -53,6 +55,7 @@ class DigimonApp extends StatefulWidget {
     this.setCards = _noSetCards,
     this.cardDetails = _noDetails,
     this.metaLists = _noLists,
+    this.shop,
     this.filterCards = _noMatches,
   });
 
@@ -63,6 +66,9 @@ class DigimonApp extends StatefulWidget {
   final CoverSource coverSource;
   final SetCards setCards;
   final MetaLists metaLists;
+
+  /// Null hides the wishlist.
+  final Shop? shop;
   final Future<CardDetails?> Function(String code) cardDetails;
   final FilterCards filterCards;
   final Future<double> Function() arsPerUsd;
@@ -122,6 +128,7 @@ class _DigimonAppState extends State<DigimonApp> {
     versions: widget.findVersions,
     details: widget.cardDetails,
     arsPerUsd: _rate,
+    wish: widget.shop == null ? null : (wish) => _apply(addWish(_data!, wish)),
   );
 
   Widget _home() {
@@ -143,7 +150,9 @@ class _DigimonAppState extends State<DigimonApp> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text(const ['Add card', 'Collection', 'Decks', 'Setup'][_tab]),
+        title: Text(
+          const ['Add card', 'Collection', 'Decks', 'Setup', 'Wishlist'][_tab],
+        ),
       ),
       body: IndexedStack(
         index: _tab,
@@ -181,12 +190,14 @@ class _DigimonAppState extends State<DigimonApp> {
             apply: _apply,
             coverSource: widget.coverSource,
           ),
+          if (widget.shop case final shop?)
+            WishlistPage(data: data, apply: _apply, shop: shop),
         ],
       ),
       bottomNavigationBar: CupertinoTabBar(
         currentIndex: _tab,
         onTap: (tab) => setState(() => _tab = tab),
-        items: const [
+        items: [
           BottomNavigationBarItem(
             icon: Icon(CupertinoIcons.plus_circle),
             activeIcon: Icon(CupertinoIcons.plus_circle_fill),
@@ -202,11 +213,17 @@ class _DigimonAppState extends State<DigimonApp> {
             activeIcon: Icon(CupertinoIcons.rectangle_stack_fill),
             label: 'Decks',
           ),
-          BottomNavigationBarItem(
+          const BottomNavigationBarItem(
             icon: Icon(CupertinoIcons.gear),
             activeIcon: Icon(CupertinoIcons.gear_solid),
             label: 'Setup',
           ),
+          if (widget.shop != null)
+            const BottomNavigationBarItem(
+              icon: Icon(CupertinoIcons.heart),
+              activeIcon: Icon(CupertinoIcons.heart_fill),
+              label: 'Wishlist',
+            ),
         ],
       ),
     );

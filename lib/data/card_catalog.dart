@@ -389,6 +389,20 @@ class CardCatalog {
     return await _json('$url', 'cards-$key') as List<dynamic>;
   }
 
+  /// Argentine pesos per unit of each currency, blue market sell side.
+  Future<Map<String, double>> arsRates() async {
+    final json = await _json(
+      'https://api.bluelytics.com.ar/v2/latest',
+      'dollar',
+    );
+    return {
+      'ARS': 1,
+      'USD': (json['blue']['value_sell'] as num).toDouble(),
+      if (json['blue_euro']?['value_sell'] case final num euro)
+        'EUR': euro.toDouble(),
+    };
+  }
+
   /// Argentine pesos per US dollar (blue market, sell side).
   Future<double> arsPerUsd() async {
     final json = await _json(

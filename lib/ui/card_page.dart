@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../app/library.dart';
@@ -13,7 +14,11 @@ class CardLookup {
     required this.versions,
     required this.details,
     this.arsPerUsd,
+    this.wish,
   });
+
+  /// Puts a version on the wishlist.
+  final Future<void> Function(Wish wish)? wish;
 
   final FindVersions versions;
   final Future<CardDetails?> Function(String code) details;
@@ -195,6 +200,31 @@ class _CardPageState extends State<CardPage> {
                 child: ListTile(title: Text(key), subtitle: Text(value)),
               ),
           ],
+          if (widget.lookup.wish case final add? when version != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: FilledButton.icon(
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  var message = 'Added to your wishlist.';
+                  try {
+                    await add(
+                      Wish(
+                        cardId: version.id,
+                        code: widget.code,
+                        label: version.label,
+                        imageUrl: version.imageUrl,
+                      ),
+                    );
+                  } on Exception {
+                    message = 'Could not save.';
+                  }
+                  messenger.showSnackBar(SnackBar(content: Text(message)));
+                },
+                icon: const Icon(CupertinoIcons.heart),
+                label: const Text('Add to wishlist'),
+              ),
+            ),
           const SizedBox(height: 16),
           Text('In your collection', style: theme.textTheme.titleLarge),
           if (owned.isEmpty) const Text('You do not have this card yet.'),
