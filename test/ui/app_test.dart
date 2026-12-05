@@ -59,6 +59,7 @@ void main() {
         ],
         searchCards: (_, _) async => const [],
         coverSource: noCovers,
+        scanText: (_) async => 'Taiki Kudo BT10-087 R',
         arsPerUsd: () async => 1000,
       ),
     );
@@ -117,6 +118,7 @@ void main() {
             ),
         ],
         coverSource: noCovers,
+        scanText: (_) async => 'Taiki Kudo BT10-087 R',
         arsPerUsd: () async => 1000,
       ),
     );
@@ -146,6 +148,29 @@ void main() {
     );
   });
 
+  testWidgets('scanning a card shows the versions of its code', (tester) async {
+    await tester.pumpWidget(
+      DigimonApp(
+        store: MemoryStore(const CollectionData()),
+        findVersions: (code) async => [
+          CardVersion(
+            id: '1',
+            card: CardInfo(code: code, name: 'Taiki Kudo'),
+            label: 'Found $code',
+          ),
+        ],
+        searchCards: (_, _) async => const [],
+        coverSource: noCovers,
+        scanText: (_) async => 'Taiki Kudo BT10-087 R',
+        arsPerUsd: () async => 1000,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan card'));
+    await tester.pumpAndSettle();
+    expect(find.text('Found BT10-087'), findsOneWidget);
+  });
+
   testWidgets('a new box can be created in Setup', (tester) async {
     final store = MemoryStore(const CollectionData());
     await tester.pumpWidget(
@@ -154,6 +179,7 @@ void main() {
         findVersions: (_) async => const [],
         searchCards: (_, _) async => const [],
         coverSource: noCovers,
+        scanText: (_) async => 'Taiki Kudo BT10-087 R',
         arsPerUsd: () async => 1000,
       ),
     );

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/library.dart';
 import '../data/card_catalog.dart';
 import '../data/collection_store.dart';
+import '../domain/card_code.dart';
 import '../domain/container.dart';
 import '../domain/sale.dart';
 import 'app.dart';
@@ -15,6 +16,7 @@ class AddPage extends StatefulWidget {
     required this.apply,
     required this.findVersions,
     required this.searchCards,
+    required this.scanText,
     required this.arsPerUsd,
   });
 
@@ -22,6 +24,7 @@ class AddPage extends StatefulWidget {
   final Apply apply;
   final FindVersions findVersions;
   final SearchCards searchCards;
+  final ScanText scanText;
   final double? arsPerUsd;
 
   @override
@@ -32,6 +35,7 @@ class _AddPageState extends State<AddPage> {
   final _code = TextEditingController();
   List<CardVersion> _versions = const [];
   List<CardMatch> _matches = const [];
+  List<String> _codes = const [];
 
   /// Null searches by card code.
   SearchBy? _by;
@@ -61,6 +65,32 @@ class _AddPageState extends State<AddPage> {
     });
   }
 
+  Future<void> _scan() async {
+    if (_busy) return;
+    final String? text;
+    try {
+      text = await widget.scanText(context);
+    } on Exception {
+      setState(() => _message = 'Could not use the camera.');
+      return;
+    }
+    if (text == null || !mounted) return;
+    final codes = findCardCodes(text);
+    if (codes.length == 1) {
+      _code.text = codes.single;
+      await _load(() => _showVersions(codes.single));
+      return;
+    }
+    setState(() {
+      _codes = codes;
+      _versions = const [];
+      _matches = const [];
+      _message = codes.isEmpty
+          ? 'No code found. Try closer, or type it.'
+          : 'Several codes found. Choose one.';
+    });
+  }
+
   Future<void> _showVersions(String code) async {
     final found = await widget.findVersions(code);
     setState(() {
@@ -75,6 +105,7 @@ class _AddPageState extends State<AddPage> {
       _message = null;
       _versions = const [];
       _matches = const [];
+      _codes = const [];
     });
     try {
       await task();
@@ -124,6 +155,12 @@ class _AddPageState extends State<AddPage> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
+      FilledButton.icon(
+        onPressed: _busy ? null : _scan,
+        icon: const Icon(Icons.photo_camera),
+        label: const Text('Scan card'),
+      ),
+      const SizedBox(height: 12),
       SegmentedButton<SearchBy?>(
         segments: const [
           ButtonSegment(value: null, label: Text('Code')),
@@ -165,6 +202,11 @@ class _AddPageState extends State<AddPage> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
+        ),
+      for (final code in _codes)
+        ListTile(
+          title: Text(code),
+          onTap: _busy ? null : () => _load(() => _showVersions(code)),
         ),
       for (final match in _matches)
         ListTile(

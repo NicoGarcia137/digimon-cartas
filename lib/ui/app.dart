@@ -14,6 +14,9 @@ typedef SearchCards = Future<List<CardMatch>> Function(
   String query,
 );
 
+/// Reads the text of a photographed card; null when cancelled.
+typedef ScanText = Future<String?> Function(BuildContext context);
+
 /// Saves a change and then shows it; a failed save leaves the screen as it was.
 typedef Apply = Future<void> Function(CollectionData data);
 
@@ -23,6 +26,7 @@ class DigimonApp extends StatefulWidget {
     required this.store,
     required this.findVersions,
     required this.searchCards,
+    required this.scanText,
     required this.coverSource,
     required this.arsPerUsd,
   });
@@ -30,6 +34,7 @@ class DigimonApp extends StatefulWidget {
   final CollectionStore store;
   final FindVersions findVersions;
   final SearchCards searchCards;
+  final ScanText scanText;
   final CoverSource coverSource;
   final Future<double> Function() arsPerUsd;
 
@@ -108,6 +113,7 @@ class _DigimonAppState extends State<DigimonApp> {
             apply: _apply,
             findVersions: widget.findVersions,
             searchCards: widget.searchCards,
+            scanText: widget.scanText,
             arsPerUsd: _rate,
           ),
           CollectionPage(

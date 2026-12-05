@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'data/card_catalog.dart';
+import 'data/card_scanner.dart';
 import 'data/collection_store.dart';
 import 'ui/app.dart';
 import 'ui/cover_dialog.dart';
@@ -19,6 +20,7 @@ Future<void> main() async {
       store: CollectionStore(File('${documents.path}/collection.json')),
       findVersions: catalog.versions,
       searchCards: catalog.search,
+      scanText: scanCardText,
       coverSource: CoverSource(sets: catalog.sets, covers: catalog.covers),
       arsPerUsd: catalog.arsPerUsd,
     ),
