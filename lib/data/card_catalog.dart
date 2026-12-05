@@ -22,6 +22,7 @@ class CardVersion {
     this.prices = const [],
     this.setName = '',
     this.type = '',
+    this.copyLimit = 4,
   });
 
   final String id;
@@ -33,6 +34,9 @@ class CardVersion {
   final List<Price> prices;
   final String setName;
   final String type;
+
+  /// Copies of this card number a deck may hold.
+  final int copyLimit;
 }
 
 enum SearchBy { name, trait }
@@ -182,6 +186,7 @@ class CardCatalog {
           prices: v.prices,
           setName: v.setName,
           type: v.type,
+          copyLimit: extra.copyLimit,
         ),
     ];
   }
@@ -334,7 +339,7 @@ class CardCatalog {
   }
 
   /// Extra traits and the sets that print a code; empty when unreachable.
-  Future<({Set<String> traits, Set<String> sets})> _cardData(
+  Future<({Set<String> traits, Set<String> sets, int copyLimit})> _cardData(
     String code,
   ) async {
     try {
@@ -342,7 +347,17 @@ class CardCatalog {
         for (final item in await _cards({'card': code}))
           if (item['id'] == code) item,
       ];
+      // Some cards carry a rule such as "include up to 50 copies".
+      final rule = RegExp(r'include up to (\d+) copies', caseSensitive: false);
+      var copyLimit = 4;
+      for (final item in items) {
+        for (final key in ['main_effect', 'source_effect', 'alt_effect']) {
+          final found = rule.firstMatch(item[key]?.toString() ?? '');
+          if (found != null) copyLimit = int.parse(found[1]!);
+        }
+      }
       return (
+        copyLimit: copyLimit,
         traits: {
           for (final item in items)
             for (final key in [
@@ -364,7 +379,7 @@ class CardCatalog {
         },
       );
     } on Exception {
-      return (traits: const <String>{}, sets: const <String>{});
+      return (traits: const <String>{}, sets: const <String>{}, copyLimit: 4);
     }
   }
 

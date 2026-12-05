@@ -54,6 +54,7 @@ Added addCopy(
         medianUsd: price?.median,
         setName: version.setName,
         type: version.type,
+        copyLimit: version.copyLimit,
       ),
     },
     overrides: destination == null
@@ -247,6 +248,7 @@ CollectionData updatePrices(CollectionData data, List<CardVersion> versions) {
       medianUsd: price.median,
       setName: version.setName,
       type: version.type,
+      copyLimit: version.copyLimit,
     );
   }
   return data.copyWith(cards: cards);

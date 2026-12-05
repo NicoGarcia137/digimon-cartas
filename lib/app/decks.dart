@@ -1,4 +1,5 @@
 import '../data/collection_store.dart';
+import '../domain/ban_list.dart';
 import 'library.dart';
 
 CollectionData createDeck(CollectionData data, String name) {
@@ -29,7 +30,6 @@ int ownedCopies(CollectionData data, String cardId) => data.entries
 
 const mainDeckSize = 50;
 const eggDeckSize = 5;
-const _usualCopies = 4;
 
 int _held(Deck deck, String cardId) =>
     (deck.cards[cardId] ?? 0) + (deck.side[cardId] ?? 0);
@@ -45,20 +45,30 @@ int eggCount(CollectionData data, Deck deck) => deck.cards.entries
     .where((e) => isEgg(data, e.key))
     .fold<int>(0, (sum, e) => sum + e.value);
 
-/// Card numbers repeated beyond the usual limit across deck and side.
+/// Copy limits and ban list problems across deck and side.
 List<String> copyWarnings(CollectionData data, Deck deck) {
   final byCode = <String, int>{};
+  final limits = <String, int>{};
   for (final MapEntry<String, int>(:key, :value) in [
     ...deck.cards.entries,
     ...deck.side.entries,
   ]) {
     final code = data.cards[key]?.card.code ?? key;
     byCode[code] = (byCode[code] ?? 0) + value;
+    limits[code] = data.cards[key]?.copyLimit ?? 4;
   }
   return [
     for (final MapEntry(:key, :value) in byCode.entries)
-      if (value > _usualCopies)
-        '$key: $value copies (usual limit $_usualCopies)',
+      if (bannedCards.contains(key))
+        '$key is banned'
+      else if (restrictedCards.contains(key)) ...[
+        if (value > 1) '$key: $value copies (restricted to 1)',
+      ] else if (value > limits[key]!)
+        '$key: $value copies (limit ${limits[key]})',
+    for (final MapEntry(:key, :value) in bannedPairs.entries)
+      if (byCode.containsKey(key))
+        for (final other in value)
+          if (byCode.containsKey(other)) '$key cannot be played with $other',
   ];
 }
 

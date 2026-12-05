@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/library.dart';
 import '../data/card_catalog.dart';
 import '../data/collection_store.dart';
+import '../domain/ban_list.dart';
 import 'app.dart';
 import 'widgets.dart';
 
@@ -137,6 +138,15 @@ class _CardPageState extends State<CardPage> {
               fontWeight: FontWeight.w800,
             ),
           ),
+          if (banStatus(widget.code) case final status?)
+            Text(
+              '$status (list of $banListDate)',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: theme.colorScheme.error,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           if (version != null)
             Text(
               '${version.label}\n${version.setName}\n'

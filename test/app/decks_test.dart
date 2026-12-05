@@ -80,8 +80,51 @@ void main() {
     expect(mainCount(deck, deck.decks.single), 50);
     expect(eggCount(deck, deck.decks.single), 5);
     expect(copyWarnings(deck, deck.decks.single), [
-      'BT1-010: 50 copies (usual limit 4)',
-      'BT1-001: 5 copies (usual limit 4)',
+      'BT1-010: 50 copies (limit 4)',
+      'BT1-001: 5 copies (limit 4)',
+    ]);
+  });
+
+  test('a card rule raises the copy limit before warning', () {
+    const data = CollectionData(
+      entries: [Entry(cardId: 'm', containerId: 'x', count: 40, group: '')],
+      cards: {
+        'm': StoredCard(
+          card: CardInfo(code: 'EX11-027', name: 'Maquinamon'),
+          label: 'Maquinamon',
+          copyLimit: 50,
+        ),
+      },
+    );
+    var deck = createDeck(data, 'A');
+    deck = setDeckCount(deck, deck.decks.single.id, 'm', 40);
+    expect(copyWarnings(deck, deck.decks.single), isEmpty);
+  });
+
+  test('warns about banned, restricted and paired cards', () {
+    StoredCard card(String code) => StoredCard(
+      card: CardInfo(code: code, name: code),
+      label: code,
+      copyLimit: 50,
+    );
+    final data = CollectionData(
+      cards: {
+        for (final code in ['BT2-090', 'BT10-009', 'EX2-007', 'EX7-064'])
+          code: card(code),
+      },
+      decks: const [
+        Deck(
+          id: 'd',
+          name: 'A',
+          cards: {'BT2-090': 1, 'BT10-009': 2, 'EX2-007': 1},
+          side: {'EX7-064': 1},
+        ),
+      ],
+    );
+    expect(copyWarnings(data, data.decks.single), [
+      'BT2-090 is banned',
+      'BT10-009: 2 copies (restricted to 1)',
+      'EX2-007 cannot be played with EX7-064',
     ]);
   });
 

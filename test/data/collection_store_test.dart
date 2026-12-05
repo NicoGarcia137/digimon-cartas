@@ -66,6 +66,7 @@ void main() {
             ),
             label: 'Agumon',
             marketUsd: 0.25,
+            copyLimit: 50,
           ),
         },
         saleDecisions: {
@@ -104,6 +105,7 @@ void main() {
     expect(data.saleThresholdUsd, 5);
     expect(data.cards['BT1-010']!.card.traits, ['Reptile']);
     expect(data.cards['BT1-010']!.marketUsd, 0.25);
+    expect(data.cards['BT1-010']!.copyLimit, 50);
     expect(data.saleDecisions['BT1-010']!.sell, isTrue);
     expect(data.saleDecisions['BT1-010']!.note, 'price');
     expect(data.saleDecisions['BT1-011']!.sell, isFalse);

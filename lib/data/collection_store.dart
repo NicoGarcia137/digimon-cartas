@@ -34,6 +34,7 @@ class StoredCard {
     this.medianUsd,
     this.setName = '',
     this.type = '',
+    this.copyLimit = 4,
   });
 
   final CardInfo card;
@@ -47,6 +48,9 @@ class StoredCard {
 
   /// Printed card type, such as Digimon or Digi-Egg.
   final String type;
+
+  /// Copies of this card number a deck may hold.
+  final int copyLimit;
 }
 
 /// A deck built from owned copies.
@@ -211,6 +215,7 @@ class CollectionStore {
           'medianUsd': value.medianUsd,
           'setName': value.setName,
           'type': value.type,
+          'copyLimit': value.copyLimit,
         },
     },
     'saleDecisions': {
@@ -289,6 +294,7 @@ class CollectionStore {
           medianUsd: (value['medianUsd'] as num?)?.toDouble(),
           setName: value['setName'] as String? ?? '',
           type: value['type'] as String? ?? '',
+          copyLimit: value['copyLimit'] as int? ?? 4,
         ),
     },
     saleDecisions: {

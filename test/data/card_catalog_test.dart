@@ -23,6 +23,7 @@ void main() {
   late List<String> requests;
   var online = true;
   var reprintSets = <String>[];
+  var mainEffect = 'Draw 1.';
   var lastQuery = <String, String>{};
   var now = DateTime.utc(2026, 12, 5);
 
@@ -84,7 +85,7 @@ void main() {
               'play_cost': 3,
               'dp': 3000,
               'evolution_cost': null,
-              'main_effect': 'Draw 1.',
+              'main_effect': mainEffect,
               'source_effect': '',
             },
           ]);
@@ -107,6 +108,7 @@ void main() {
     requests = [];
     online = true;
     reprintSets = [];
+    mainEffect = 'Draw 1.';
     now = DateTime.now();
   });
   tearDown(() => cache.deleteSync(recursive: true));
@@ -261,6 +263,16 @@ void main() {
     expect(details.traits, ['General', 'Xros Heart']);
     expect(details.effects, {'Effect': 'Draw 1.'});
     expect(await catalog().details('P-035'), isNull);
+  });
+
+  test('reads the copy limit from the card rule, else four', () async {
+    expect((await catalog().versions('BT10-008')).first.copyLimit, 4);
+    cache.deleteSync(recursive: true);
+    cache.createSync();
+    mainEffect =
+        "(Rule) You can include up to 50 copies of cards with this card's "
+        'card number in your deck';
+    expect((await catalog().versions('BT10-008')).first.copyLimit, 50);
   });
 
   test('reads the blue dollar sell rate', () async {
