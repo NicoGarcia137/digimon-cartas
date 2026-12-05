@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:digimon_cartas/app/recommend.dart';
 import 'package:digimon_cartas/data/card_catalog.dart';
-import 'package:digimon_cartas/data/cardtrader.dart';
 import 'package:digimon_cartas/data/collection_store.dart';
 import 'package:digimon_cartas/domain/container.dart';
 import 'package:digimon_cartas/domain/routing.dart';
@@ -406,7 +405,7 @@ void main() {
     expect(find.text('50 x Eosmon card'), findsOneWidget);
   });
 
-  testWidgets('the wishlist counts, prices and exports', (tester) async {
+  testWidgets('the wishlist counts and exports', (tester) async {
     String? shared;
     await tester.pumpWidget(
       DigimonApp(
@@ -422,13 +421,7 @@ void main() {
         coverSource: noCovers,
         scanText: (_) async => null,
         arsPerUsd: () async => 1000,
-        shop: Shop(
-          price: (_, _) async => const ShopPrice(90, 'EUR'),
-          readToken: () async => 'abc',
-          saveToken: (_) async {},
-          arsRates: () async => {'EUR': 1785},
-          share: (csv) async => shared = csv,
-        ),
+        shop: Shop(share: (csv) async => shared = csv),
       ),
     );
     await tester.pumpAndSettle();
@@ -438,21 +431,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2 x Terriermon'), findsOneWidget);
 
-    await tester.tap(find.text('2 x Terriermon'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byType(TextFormField).last,
-      'https://www.cardtrader.com/es-ES/cards/343117-terriermon',
-    );
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Update prices'));
-    await tester.pumpAndSettle();
-    expect(find.text('NM 0.90 EUR each'), findsOneWidget);
-
     await tester.tap(find.text('Export to Excel'));
     await tester.pumpAndSettle();
-    expect(shared, contains('BT22-043;Terriermon;2;0,90;EUR;1,80;3213;'));
+    expect(shared, contains('BT22-043;Terriermon;2'));
   });
 
   testWidgets('a new box can be created in Setup', (tester) async {

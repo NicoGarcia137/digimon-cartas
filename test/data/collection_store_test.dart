@@ -42,15 +42,7 @@ void main() {
           ),
         ],
         overrides: {'BT10-008': 'p'},
-        wishlist: [
-          Wish(
-            cardId: 'w',
-            code: 'BT1-001',
-            label: 'W',
-            quantity: 2,
-            priceCents: 90,
-          ),
-        ],
+        wishlist: [Wish(cardId: 'w', code: 'BT1-001', label: 'W', quantity: 2)],
         decks: [
           Deck(
             id: 'd',
@@ -107,7 +99,6 @@ void main() {
     expect(data.tags['BT1-010'], ['trade', 'deck']);
     expect(data.decks.single.cards, {'BT1-010': 4});
     expect(data.wishlist.single.quantity, 2);
-    expect(data.wishlist.single.priceCents, 90);
     expect(data.decks.single.coverCardId, 'BT1-010');
     expect(data.decks.single.side, {'BT1-010': 1});
     expect(data.containers.last.coverUrl, 'u');

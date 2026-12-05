@@ -6,7 +6,6 @@ import 'package:share_plus/share_plus.dart';
 
 import 'data/card_catalog.dart';
 import 'data/card_scanner.dart';
-import 'data/cardtrader.dart';
 import 'data/collection_store.dart';
 import 'data/meta_source.dart';
 import 'ui/app.dart';
@@ -19,14 +18,10 @@ Future<void> main() async {
   final cache = Directory('${(await getTemporaryDirectory()).path}/catalog');
   await cache.create(recursive: true);
   final catalog = CardCatalog(cache: cache);
-  // Kept apart from the collection so it never travels with an export.
-  final tokenFile = File('${documents.path}/cardtrader_token');
+  // An earlier version kept an account token here; it is not used any more.
+  final oldToken = File('${documents.path}/cardtrader_token');
+  if (await oldToken.exists()) await oldToken.delete();
   final shop = Shop(
-    price: lowestNearMint,
-    readToken: () async =>
-        await tokenFile.exists() ? tokenFile.readAsString() : '',
-    saveToken: (token) async => tokenFile.writeAsString(token),
-    arsRates: catalog.arsRates,
     share: (csv) async {
       final file = File('${cache.path}/wishlist.csv');
       await file.writeAsString(csv);

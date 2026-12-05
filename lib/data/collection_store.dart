@@ -84,10 +84,6 @@ class Wish {
     required this.label,
     this.imageUrl,
     this.quantity = 1,
-    this.blueprintId,
-    this.link = '',
-    this.priceCents,
-    this.currency,
   });
 
   final String cardId;
@@ -96,33 +92,13 @@ class Wish {
   final String? imageUrl;
   final int quantity;
 
-  /// CardTrader product number and the link it came from.
-  final int? blueprintId;
-  final String link;
-
-  /// Last CardTrader Near Mint unit price.
-  final int? priceCents;
-  final String? currency;
-
-  Wish copyWith({
-    int? quantity,
-    int? blueprintId,
-    String? link,
-    (int?, String?) Function()? price,
-  }) {
-    final (cents, money) = price == null ? (priceCents, currency) : price();
-    return Wish(
-      cardId: cardId,
-      code: code,
-      label: label,
-      imageUrl: imageUrl,
-      quantity: quantity ?? this.quantity,
-      blueprintId: blueprintId ?? this.blueprintId,
-      link: link ?? this.link,
-      priceCents: cents,
-      currency: money,
-    );
-  }
+  Wish withQuantity(int quantity) => Wish(
+    cardId: cardId,
+    code: code,
+    label: label,
+    imageUrl: imageUrl,
+    quantity: quantity,
+  );
 }
 
 /// Everything the user owns and has configured.
@@ -251,10 +227,6 @@ class CollectionStore {
           'label': w.label,
           'imageUrl': w.imageUrl,
           'quantity': w.quantity,
-          'blueprintId': w.blueprintId,
-          'link': w.link,
-          'priceCents': w.priceCents,
-          'currency': w.currency,
         },
     ],
     'decks': [
@@ -336,10 +308,6 @@ class CollectionStore {
           label: w['label'] as String,
           imageUrl: w['imageUrl'] as String?,
           quantity: w['quantity'] as int,
-          blueprintId: w['blueprintId'] as int?,
-          link: w['link'] as String? ?? '',
-          priceCents: w['priceCents'] as int?,
-          currency: w['currency'] as String?,
         ),
     ],
     decks: [
