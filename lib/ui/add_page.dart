@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../app/library.dart';
 import '../data/card_catalog.dart';
 import '../data/collection_store.dart';
+import '../domain/container.dart';
 import '../domain/sale.dart';
 import 'app.dart';
+import 'setup_page.dart';
 
 class AddPage extends StatefulWidget {
   const AddPage({
@@ -12,12 +14,14 @@ class AddPage extends StatefulWidget {
     required this.data,
     required this.apply,
     required this.findVersions,
+    required this.searchCards,
     required this.arsPerUsd,
   });
 
   final CollectionData data;
   final Apply apply;
   final FindVersions findVersions;
+  final SearchCards searchCards;
   final double? arsPerUsd;
 
   @override
@@ -27,6 +31,10 @@ class AddPage extends StatefulWidget {
 class _AddPageState extends State<AddPage> {
   final _code = TextEditingController();
   List<CardVersion> _versions = const [];
+  List<CardMatch> _matches = const [];
+
+  /// Null searches by card code.
+  SearchBy? _by;
   var _busy = false;
   String? _message;
 
@@ -37,18 +45,39 @@ class _AddPageState extends State<AddPage> {
   }
 
   Future<void> _search() async {
-    if (_busy || _code.text.trim().isEmpty) return;
+    final text = _code.text.trim();
+    if (_busy || text.isEmpty) return;
+    final by = _by;
+    await _load(() async {
+      if (by == null) {
+        await _showVersions(text);
+        return;
+      }
+      final matches = await widget.searchCards(by, text);
+      setState(() {
+        _matches = matches;
+        if (matches.isEmpty) _message = 'No card found.';
+      });
+    });
+  }
+
+  Future<void> _showVersions(String code) async {
+    final found = await widget.findVersions(code);
+    setState(() {
+      _versions = found;
+      if (found.isEmpty) _message = 'No card found for that code.';
+    });
+  }
+
+  Future<void> _load(Future<void> Function() task) async {
     setState(() {
       _busy = true;
       _message = null;
       _versions = const [];
+      _matches = const [];
     });
     try {
-      final found = await widget.findVersions(_code.text);
-      setState(() {
-        _versions = found;
-        if (found.isEmpty) _message = 'No card found for that code.';
-      });
+      await task();
     } on Exception {
       setState(() => _message = 'Could not reach the card catalog.');
     } finally {
@@ -64,8 +93,13 @@ class _AddPageState extends State<AddPage> {
     if (choice == null) return;
     String message;
     try {
+      final created = choice.created;
       final added = addCopy(
-        widget.data,
+        created == null
+            ? widget.data
+            : widget.data.copyWith(
+                containers: [...widget.data.containers, created],
+              ),
         version,
         destination: choice.destination,
         decision: choice.sell ? SaleDecision.sell(choice.note) : null,
@@ -90,11 +124,29 @@ class _AddPageState extends State<AddPage> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
+      SegmentedButton<SearchBy?>(
+        segments: const [
+          ButtonSegment(value: null, label: Text('Code')),
+          ButtonSegment(value: SearchBy.name, label: Text('Name')),
+          ButtonSegment(value: SearchBy.trait, label: Text('Archetype')),
+        ],
+        selected: {_by},
+        emptySelectionAllowed: true,
+        onSelectionChanged: (selected) => setState(() {
+          _by = selected.firstOrNull;
+          _versions = const [];
+          _matches = const [];
+          _message = null;
+        }),
+      ),
       TextField(
         controller: _code,
-        textCapitalization: TextCapitalization.characters,
         decoration: InputDecoration(
-          labelText: 'Card code (for example BT10-008)',
+          labelText: switch (_by) {
+            null => 'Card code (for example BT10-008)',
+            SearchBy.name => 'Card name',
+            SearchBy.trait => 'Archetype (for example Xros Heart)',
+          },
           suffixIcon: IconButton(
             tooltip: 'Search',
             icon: const Icon(Icons.search),
@@ -113,6 +165,12 @@ class _AddPageState extends State<AddPage> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
+        ),
+      for (final match in _matches)
+        ListTile(
+          title: Text(match.name),
+          subtitle: Text('${match.code} - ${match.type}'),
+          onTap: _busy ? null : () => _load(() => _showVersions(match.code)),
         ),
       for (final version in _versions)
         ListTile(
@@ -136,7 +194,15 @@ class _AddPageState extends State<AddPage> {
 }
 
 class _Choice {
-  const _Choice({this.destination, this.sell = false, this.note = ''});
+  const _Choice({
+    this.destination,
+    this.created,
+    this.sell = false,
+    this.note = '',
+  });
+
+  /// A folder or box made while adding.
+  final StorageContainer? created;
 
   final String? destination;
   final bool sell;
@@ -155,6 +221,7 @@ class _AddDialog extends StatefulWidget {
 
 class _AddDialogState extends State<_AddDialog> {
   String? _destination;
+  StorageContainer? _created;
   var _sell = false;
   final _note = TextEditingController();
 
@@ -162,6 +229,18 @@ class _AddDialogState extends State<_AddDialog> {
   void dispose() {
     _note.dispose();
     super.dispose();
+  }
+
+  Future<void> _newContainer() async {
+    final created = await showDialog<StorageContainer>(
+      context: context,
+      builder: (_) => const ContainerDialog(),
+    );
+    if (created == null) return;
+    setState(() {
+      _created = created;
+      _destination = created.id;
+    });
   }
 
   @override
@@ -172,15 +251,24 @@ class _AddDialogState extends State<_AddDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           DropdownButtonFormField<String?>(
+            key: ValueKey(_created?.id),
             initialValue: _destination,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Destination'),
             items: [
               const DropdownMenuItem(child: Text('Follow my rules')),
-              for (final c in widget.data.containers)
+              // The new one is already in the data while the dialog closes.
+              for (final c in [
+                ...widget.data.containers.where((c) => c.id != _created?.id),
+                ?_created,
+              ])
                 DropdownMenuItem(value: c.id, child: Text(c.name)),
             ],
             onChanged: (value) => _destination = value,
+          ),
+          TextButton(
+            onPressed: _newContainer,
+            child: const Text('New folder or box'),
           ),
           SwitchListTile(
             title: const Text('Send to sale folder'),
@@ -203,7 +291,13 @@ class _AddDialogState extends State<_AddDialog> {
       FilledButton(
         onPressed: () => Navigator.pop(
           context,
-          _Choice(destination: _destination, sell: _sell, note: _note.text),
+          _Choice(
+            destination: _destination,
+            // An unused new folder is not kept.
+            created: _destination == _created?.id ? _created : null,
+            sell: _sell,
+            note: _note.text,
+          ),
         ),
         child: const Text('Add'),
       ),

@@ -49,6 +49,7 @@ void main() {
             prices: [Price(printing: 'Foil', market: 5, median: 6)],
           ),
         ],
+        searchCards: (_, _) async => const [],
         arsPerUsd: () async => 1000,
       ),
     );
@@ -74,12 +75,64 @@ void main() {
     expect(find.text('1 x Alphamon'), findsOneWidget);
   });
 
+  testWidgets('finds by name and puts the card in a new destination', (
+    tester,
+  ) async {
+    final store = MemoryStore(const CollectionData());
+    await tester.pumpWidget(
+      DigimonApp(
+        store: store,
+        findVersions: (code) async => [
+          CardVersion(
+            id: '1',
+            card: CardInfo(code: code, name: 'Taiki Kudo'),
+            label: 'Taiki Kudo foil',
+          ),
+        ],
+        searchCards: (by, query) async => [
+          if (by == SearchBy.name && query == 'taiki')
+            const CardMatch(
+              code: 'BT10-087',
+              name: 'Taiki Kudo',
+              type: 'Tamer',
+            ),
+        ],
+        arsPerUsd: () async => 1000,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Name'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'taiki');
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BT10-087 - Tamer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Taiki Kudo foil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New folder or box'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'My deck box');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add').last);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Put it in: My deck box'), findsOneWidget);
+    expect(
+      store.data.entries.single.containerId,
+      store.data.containers.single.id,
+    );
+  });
+
   testWidgets('a new box can be created in Setup', (tester) async {
     final store = MemoryStore(const CollectionData());
     await tester.pumpWidget(
       DigimonApp(
         store: store,
         findVersions: (_) async => const [],
+        searchCards: (_, _) async => const [],
         arsPerUsd: () async => 1000,
       ),
     );

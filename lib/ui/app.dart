@@ -8,6 +8,11 @@ import 'setup_page.dart';
 
 typedef FindVersions = Future<List<CardVersion>> Function(String code);
 
+typedef SearchCards = Future<List<CardMatch>> Function(
+  SearchBy by,
+  String query,
+);
+
 /// Saves a change and then shows it; a failed save leaves the screen as it was.
 typedef Apply = Future<void> Function(CollectionData data);
 
@@ -16,11 +21,13 @@ class DigimonApp extends StatefulWidget {
     super.key,
     required this.store,
     required this.findVersions,
+    required this.searchCards,
     required this.arsPerUsd,
   });
 
   final CollectionStore store;
   final FindVersions findVersions;
+  final SearchCards searchCards;
   final Future<double> Function() arsPerUsd;
 
   @override
@@ -97,6 +104,7 @@ class _DigimonAppState extends State<DigimonApp> {
             data: data,
             apply: _apply,
             findVersions: widget.findVersions,
+            searchCards: widget.searchCards,
             arsPerUsd: _rate,
           ),
           CollectionPage(

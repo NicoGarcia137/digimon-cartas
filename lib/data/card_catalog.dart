@@ -31,6 +31,17 @@ class CardVersion {
   final List<Price> prices;
 }
 
+enum SearchBy { name, trait }
+
+/// A card found by name or trait, before choosing a version.
+class CardMatch {
+  const CardMatch({required this.code, required this.name, required this.type});
+
+  final String code;
+  final String name;
+  final String type;
+}
+
 typedef Fetch = Future<String> Function(Uri uri);
 
 Future<String> httpFetch(Uri uri) async {
@@ -48,7 +59,8 @@ Future<String> httpFetch(Uri uri) async {
 
 /// Looks cards up in the tcgcsv.com daily copy of the TCGplayer catalog.
 ///
-/// Only the sets named like the card code are searched.
+/// Only the sets named like the card code are searched. Searching by name or
+/// trait, and the traits tcgcsv leaves out, come from digimoncard.io.
 class CardCatalog {
   CardCatalog({
     required this.cache,
@@ -57,6 +69,7 @@ class CardCatalog {
   });
 
   static const _base = 'https://tcgcsv.com/tcgplayer/63';
+  static const _search = 'https://digimoncard.io/api-public/search';
   static const _maxAge = Duration(days: 1);
 
   /// Folder for downloaded responses.
@@ -79,7 +92,75 @@ class CardCatalog {
       final prices = await _results('$_base/$id/prices', 'prices-$id');
       found.addAll([for (final p in matches) _version(wanted, p, prices)]);
     }
-    return found;
+    if (found.isEmpty) return found;
+    final extra = await _traits(wanted);
+    return [
+      for (final v in found)
+        CardVersion(
+          id: v.id,
+          card: CardInfo(
+            code: v.card.code,
+            name: v.card.name,
+            traits: {...v.card.traits, ...extra}.toList(),
+          ),
+          label: v.label,
+          imageUrl: v.imageUrl,
+          prices: v.prices,
+        ),
+    ];
+  }
+
+  /// Cards whose name or trait matches [query].
+  Future<List<CardMatch>> search(SearchBy by, String query) async {
+    final text = query.trim();
+    if (text.isEmpty) return const [];
+    final parameter = by == SearchBy.name ? 'n' : 'digitype';
+    final List<dynamic> items;
+    try {
+      items = await _cards(parameter, text);
+    } on HttpException catch (error) {
+      // The service answers 400 when nothing matches.
+      if (error.message == 'HTTP 400') return const [];
+      rethrow;
+    }
+    final byCode = {
+      for (final item in items)
+        item['id'] as String: CardMatch(
+          code: item['id'] as String,
+          name: item['name'] as String? ?? '',
+          type: item['type'] as String? ?? '',
+        ),
+    };
+    return byCode.values.toList();
+  }
+
+  /// Extra traits for a code; empty when the service cannot be reached.
+  Future<Set<String>> _traits(String code) async {
+    try {
+      return {
+        for (final item in await _cards('card', code))
+          if (item['id'] == code)
+            for (final key in [
+              'digi_type',
+              'digi_type2',
+              'digi_type3',
+              'digi_type4',
+              'digi_type5',
+              'form',
+              'attribute',
+            ])
+              if (item[key] case final String trait when trait.isNotEmpty)
+                trait,
+      };
+    } on Exception {
+      return const {};
+    }
+  }
+
+  Future<List<dynamic>> _cards(String parameter, String value) async {
+    final url = Uri.parse(_search).replace(queryParameters: {parameter: value});
+    final key = base64Url.encode(utf8.encode('$parameter=$value'));
+    return await _json('$url', 'cards-$key') as List<dynamic>;
   }
 
   /// Argentine pesos per US dollar (blue market, sell side).
@@ -149,20 +230,20 @@ class CardCatalog {
       ((await _json(url, key))['results'] as List).cast();
 
   /// Returns a fresh cached copy, else downloads; offline keeps the old copy.
-  Future<Map<String, dynamic>> _json(String url, String key) async {
+  Future<dynamic> _json(String url, String key) async {
     final file = File('${cache.path}/$key.json');
     final cached = await file.exists();
     if (cached && now().difference(await file.lastModified()) < _maxAge) {
-      return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      return jsonDecode(await file.readAsString());
     }
     try {
       final body = await fetch(Uri.parse(url));
-      final json = jsonDecode(body) as Map<String, dynamic>;
+      final json = jsonDecode(body);
       await file.writeAsString(body);
       return json;
     } on Exception {
       if (!cached) rethrow;
-      return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      return jsonDecode(await file.readAsString());
     }
   }
 }

@@ -67,6 +67,26 @@ void main() {
           'blue': {'value_sell': 1660.0},
         });
       }
+      if (uri.host == 'digimoncard.io') {
+        final query = uri.queryParameters;
+        if (query['card'] == 'BT10-008') {
+          return jsonEncode([
+            {
+              'id': 'BT10-008',
+              'digi_type': 'General',
+              'digi_type2': 'Xros Heart',
+            },
+          ]);
+        }
+        if (query['n'] == 'taiki' || query['digitype'] == 'Xros Heart') {
+          return jsonEncode([
+            {'id': 'BT10-087', 'name': 'Taiki Kudo', 'type': 'Tamer'},
+            {'id': 'BT10-087', 'name': 'Taiki Kudo', 'type': 'Tamer'},
+            {'id': 'BT12-087', 'name': 'Taiki Kudo', 'type': 'Tamer'},
+          ]);
+        }
+        throw HttpException('HTTP 400', uri: uri);
+      }
       return pages[uri.path] ?? results([]);
     },
   );
@@ -84,7 +104,12 @@ void main() {
     expect(versions.map((v) => v.id), ['100', '101']);
     expect(versions.first.card.code, 'BT10-008');
     expect(versions.first.card.name, 'Shoutmon');
-    expect(versions.first.card.traits, ['Mini Dragon', 'Xros Heart', 'Rookie']);
+    expect(versions.first.card.traits, [
+      'Mini Dragon',
+      'Xros Heart',
+      'Rookie',
+      'General',
+    ]);
     expect(versions.first.imageUrl, 'https://img/100.jpg');
     expect(versions.first.prices.single.market, 0.16);
     expect(versions.first.prices.single.median, 0.2);
@@ -133,6 +158,22 @@ void main() {
     final version = (await catalog().versions('P-035')).single;
     expect(version.card.name, 'Red Memory Boost!');
     expect(version.label, 'Red Memory Boost! - P-035 (Box Promotion)');
+  });
+
+  test('searches by name or trait, one result per code', () async {
+    final byName = await catalog().search(SearchBy.name, 'taiki');
+    expect(byName.map((m) => (m.code, m.name)), [
+      ('BT10-087', 'Taiki Kudo'),
+      ('BT12-087', 'Taiki Kudo'),
+    ]);
+    final byTrait = await catalog().search(SearchBy.trait, ' Xros Heart ');
+    expect(byTrait, hasLength(2));
+    expect(await catalog().search(SearchBy.name, 'zzzz'), isEmpty);
+    online = false;
+    await expectLater(
+      catalog().search(SearchBy.name, 'agumon'),
+      throwsA(isA<SocketException>()),
+    );
   });
 
   test('reads the blue dollar sell rate', () async {

@@ -23,7 +23,7 @@ class SetupPage extends StatelessWidget {
   Future<void> _addContainer(BuildContext context) async {
     final created = await showDialog<StorageContainer>(
       context: context,
-      builder: (_) => const _ContainerDialog(),
+      builder: (_) => const ContainerDialog(),
     );
     if (created == null || !context.mounted) return;
     await _save(
@@ -138,14 +138,15 @@ class SetupPage extends StatelessWidget {
   );
 }
 
-class _ContainerDialog extends StatefulWidget {
-  const _ContainerDialog();
+/// Asks for a new folder or box and returns it.
+class ContainerDialog extends StatefulWidget {
+  const ContainerDialog({super.key});
 
   @override
-  State<_ContainerDialog> createState() => _ContainerDialogState();
+  State<ContainerDialog> createState() => _ContainerDialogState();
 }
 
-class _ContainerDialogState extends State<_ContainerDialog> {
+class _ContainerDialogState extends State<ContainerDialog> {
   static const _kinds = {
     'folder12': 'Folder 480 (3x4)',
     'folder9': 'Folder 360 (3x3)',

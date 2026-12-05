@@ -17,6 +17,7 @@ Future<void> main() async {
     DigimonApp(
       store: CollectionStore(File('${documents.path}/collection.json')),
       findVersions: catalog.versions,
+      searchCards: catalog.search,
       arsPerUsd: catalog.arsPerUsd,
     ),
   );
