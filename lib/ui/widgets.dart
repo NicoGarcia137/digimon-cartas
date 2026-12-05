@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/library.dart';
 import '../data/collection_store.dart';
 import '../domain/container.dart';
+import 'card_page.dart';
 
 /// Card picture in the printed card's proportions.
 class CardArt extends StatelessWidget {
@@ -116,6 +117,7 @@ void showContents(
   BuildContext context,
   CollectionData data,
   StorageContainer container,
+  CardLookup lookup,
 ) {
   final held = data.entries.where((e) => e.containerId == container.id).toList()
     ..sort((a, b) => (a.slot ?? 0).compareTo(b.slot ?? 0));
@@ -136,6 +138,17 @@ void showContents(
                   '${e.count} x ${data.cards[e.cardId]?.label ?? e.cardId}',
                 ),
                 subtitle: Text(describePlace(data, container.id, e.slot)),
+                onTap: () {
+                  final code = data.cards[e.cardId]?.card.code;
+                  if (code == null) return;
+                  openCard(
+                    context,
+                    code: code,
+                    versionId: e.cardId,
+                    lookup: lookup,
+                    data: data,
+                  );
+                },
               ),
           ],
         ),

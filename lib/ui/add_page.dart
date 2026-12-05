@@ -8,7 +8,9 @@ import '../data/collection_store.dart';
 import '../domain/card_code.dart';
 import '../domain/container.dart';
 import '../domain/sale.dart';
+import 'advanced_search.dart';
 import 'app.dart';
+import 'card_page.dart';
 import 'setup_page.dart';
 import 'widgets.dart';
 
@@ -20,6 +22,10 @@ class AddPage extends StatefulWidget {
     required this.findVersions,
     required this.searchCards,
     required this.scanText,
+    required this.lookup,
+    required this.sets,
+    required this.setCards,
+    required this.filterCards,
     required this.arsPerUsd,
   });
 
@@ -28,6 +34,10 @@ class AddPage extends StatefulWidget {
   final FindVersions findVersions;
   final SearchCards searchCards;
   final ScanText scanText;
+  final CardLookup lookup;
+  final Future<List<CardSet>> Function(Game game) sets;
+  final SetCards setCards;
+  final FilterCards filterCards;
   final double? arsPerUsd;
 
   @override
@@ -42,6 +52,11 @@ class _AddPageState extends State<AddPage> {
 
   /// Null searches by card code.
   SearchBy? _by;
+
+  /// Browsing by expansion: the typed text filters the list of sets.
+  var _bySet = false;
+  List<CardSet> _sets = const [];
+  List<CardMatch> _designs = const [];
   var _busy = false;
   String? _message;
 
@@ -51,7 +66,41 @@ class _AddPageState extends State<AddPage> {
     super.dispose();
   }
 
+  Future<void> _loadSets() => _load(() async {
+    final sets = await widget.sets(Game.digimon);
+    setState(() => _sets = sets);
+  });
+
+  Future<void> _openSet(CardSet set) => _load(() async {
+    final designs = await widget.setCards(set.id);
+    setState(() {
+      _designs = designs;
+      if (designs.isEmpty) _message = 'This expansion has no cards.';
+    });
+  });
+
+  Future<void> _advanced() async {
+    final fields = await Navigator.push<Map<String, String>>(
+      context,
+      MaterialPageRoute(builder: (_) => const AdvancedSearch()),
+    );
+    if (fields == null || !mounted) return;
+    await _load(() async {
+      final matches = await widget.filterCards(fields);
+      setState(() {
+        _matches = matches;
+        _message = matches.isEmpty
+            ? 'No card matches those fields.'
+            : '${matches.length} cards found.';
+      });
+    });
+  }
+
   Future<void> _search() async {
+    if (_bySet) {
+      await _loadSets();
+      return;
+    }
     final text = _code.text.trim();
     if (_busy || text.isEmpty) return;
     final by = _by;
@@ -94,6 +143,13 @@ class _AddPageState extends State<AddPage> {
     });
   }
 
+  Widget _sheetButton(String code) => IconButton(
+    tooltip: 'Card details $code',
+    icon: const Icon(CupertinoIcons.info_circle),
+    onPressed: () =>
+        openCard(context, code: code, lookup: widget.lookup, data: widget.data),
+  );
+
   Future<void> _showVersions(String code) async {
     final found = await widget.findVersions(code);
     setState(() {
@@ -109,6 +165,8 @@ class _AddPageState extends State<AddPage> {
       _versions = const [];
       _matches = const [];
       _codes = const [];
+      _sets = const [];
+      _designs = const [];
     });
     try {
       await task();
@@ -166,36 +224,56 @@ class _AddPageState extends State<AddPage> {
       const SizedBox(height: 12),
       // The control needs non-null values; null means "by code".
       CupertinoSlidingSegmentedControl<String>(
-        groupValue: _by?.name ?? 'code',
+        groupValue: _bySet ? 'set' : _by?.name ?? 'code',
         children: const {
           'code': Text('Code'),
           'name': Text('Name'),
           'trait': Text('Archetype'),
+          'set': Text('Set'),
         },
-        onValueChanged: (value) => setState(() {
-          _by = SearchBy.values.asNameMap()[value];
-          _versions = const [];
-          _matches = const [];
-          _codes = const [];
-          _message = null;
-        }),
+        onValueChanged: (value) {
+          setState(() {
+            _by = SearchBy.values.asNameMap()[value];
+            _bySet = value == 'set';
+            _code.clear();
+            _versions = const [];
+            _matches = const [];
+            _codes = const [];
+            _sets = const [];
+            _designs = const [];
+            _message = null;
+          });
+          if (value == 'set') _loadSets();
+        },
       ),
       const SizedBox(height: 12),
       TextField(
         controller: _code,
         decoration: InputDecoration(
-          labelText: switch (_by) {
-            null => 'Card code, like BT10-087',
-            SearchBy.name => 'Card name',
-            SearchBy.trait => 'Archetype (for example Xros Heart)',
-          },
+          labelText: _bySet
+              ? 'Filter expansions'
+              : switch (_by) {
+                  null => 'Card code, like BT10-087',
+                  SearchBy.name => 'Card name',
+                  SearchBy.trait => 'Archetype (for example Xros Heart)',
+                },
           suffixIcon: IconButton(
             tooltip: 'Search',
             icon: const Icon(CupertinoIcons.search),
             onPressed: _search,
           ),
         ),
-        onSubmitted: (_) => _search(),
+        onChanged: (_) {
+          if (_bySet) setState(() {});
+        },
+        onSubmitted: (_) {
+          if (!_bySet) _search();
+        },
+      ),
+      TextButton.icon(
+        onPressed: _busy ? null : _advanced,
+        icon: const Icon(CupertinoIcons.slider_horizontal_3),
+        label: const Text('Advanced search'),
       ),
       if (_busy) const LinearProgressIndicator(),
       if (_message != null)
@@ -214,10 +292,43 @@ class _AddPageState extends State<AddPage> {
           title: Text(code),
           onTap: _busy ? null : () => _load(() => _showVersions(code)),
         ),
+      for (final set in _sets)
+        if (set.name.toLowerCase().contains(_code.text.trim().toLowerCase()))
+          Card(
+            child: ListTile(
+              title: Text(set.name),
+              trailing: const Icon(CupertinoIcons.chevron_forward, size: 18),
+              onTap: _busy ? null : () => _openSet(set),
+            ),
+          ),
+      if (_designs.isNotEmpty)
+        Wrap(
+          spacing: 8,
+          runSpacing: 12,
+          children: [
+            for (final design in _designs)
+              InkWell(
+                onTap: _busy
+                    ? null
+                    : () => _load(() => _showVersions(design.code)),
+                child: SizedBox(
+                  width: 100,
+                  child: Column(
+                    children: [
+                      CardArt(design.imageUrl, width: 100),
+                      Text(design.code),
+                      _sheetButton(design.code),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       for (final match in _matches)
         ListTile(
           title: Text(match.name),
           subtitle: Text('${match.code} - ${match.type}'),
+          trailing: _sheetButton(match.code),
           onTap: _busy ? null : () => _load(() => _showVersions(match.code)),
         ),
       for (final version in _versions)
@@ -229,6 +340,17 @@ class _AddPageState extends State<AddPage> {
               'Market ${priceText(version.prices.firstOrNull?.market, widget.arsPerUsd)}\n'
               'Median ${priceText(version.prices.firstOrNull?.median, widget.arsPerUsd)}',
           onTap: () => _add(version),
+          trailing: IconButton(
+            tooltip: 'Card details',
+            icon: const Icon(CupertinoIcons.info_circle),
+            onPressed: () => openCard(
+              context,
+              code: version.card.code,
+              versionId: version.id,
+              lookup: widget.lookup,
+              data: widget.data,
+            ),
+          ),
         ),
     ],
   );

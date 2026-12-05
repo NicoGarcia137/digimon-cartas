@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/library.dart';
 import '../data/collection_store.dart';
 import 'app.dart';
+import 'card_page.dart';
 import 'cover_dialog.dart';
 import 'widgets.dart';
 
@@ -18,12 +19,14 @@ class CollectionPage extends StatefulWidget {
     required this.apply,
     required this.findVersions,
     required this.arsPerUsd,
+    required this.lookup,
   });
 
   final CollectionData data;
   final Apply apply;
   final FindVersions findVersions;
   final double? arsPerUsd;
+  final CardLookup lookup;
 
   @override
   State<CollectionPage> createState() => _CollectionPageState();
@@ -103,7 +106,7 @@ class _CollectionPageState extends State<CollectionPage> {
     final shown = [
       for (final entry in data.entries)
         if (data.cards[entry.cardId] case final stored?
-            when '${stored.card.code} ${stored.label} '
+            when '${stored.card.code} ${stored.label} ${stored.setName} '
                     '${data.tags[entry.cardId]?.join(' ') ?? ''}'
                 .toLowerCase()
                 .contains(wanted))
@@ -125,7 +128,7 @@ class _CollectionPageState extends State<CollectionPage> {
         CupertinoSearchTextField(
           placeholder: _byContainer
               ? 'Folder or box name'
-              : 'Name, code or tag',
+              : 'Name, code, expansion or tag',
           style: Theme.of(context).textTheme.bodyLarge,
           onChanged: (value) => setState(() => _query = value),
         ),
@@ -161,6 +164,13 @@ class _CollectionPageState extends State<CollectionPage> {
             ),
           for (final (entry, stored) in shown)
             CardRow(
+              onTap: () => openCard(
+                context,
+                code: stored.card.code,
+                versionId: entry.cardId,
+                lookup: widget.lookup,
+                data: widget.data,
+              ),
               imageUrl: stored.imageUrl,
               title: '${entry.count} x ${stored.label}',
               highlight: describePlace(data, entry.containerId, entry.slot),
@@ -221,7 +231,7 @@ class _CollectionPageState extends State<CollectionPage> {
               '${data.entries.where((e) => e.containerId == c.id).fold(0, (sum, e) => sum + e.count)} cards',
             ),
             trailing: const Icon(CupertinoIcons.chevron_forward, size: 18),
-            onTap: () => showContents(context, data, c),
+            onTap: () => showContents(context, data, c, widget.lookup),
           ),
         ),
     ];

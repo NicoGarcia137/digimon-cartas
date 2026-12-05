@@ -5,6 +5,7 @@ import '../data/collection_store.dart';
 import '../domain/container.dart';
 import '../domain/routing.dart';
 import 'app.dart';
+import 'card_page.dart';
 import 'cover_dialog.dart';
 import 'widgets.dart';
 
@@ -14,7 +15,10 @@ class SetupPage extends StatelessWidget {
     required this.data,
     required this.apply,
     required this.coverSource,
+    required this.lookup,
   });
+
+  final CardLookup lookup;
 
   final CoverSource coverSource;
 
@@ -112,7 +116,7 @@ class SetupPage extends StatelessWidget {
           child: ListTile(
             contentPadding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
             leading: CoverImage(c.coverUrl),
-            onTap: () => showContents(context, data, c),
+            onTap: () => showContents(context, data, c, lookup),
             trailing: IconButton(
               tooltip: 'Box picture',
               icon: const Icon(CupertinoIcons.photo),

@@ -213,6 +213,108 @@ void main() {
     expect(find.text('3 x Taiki Kudo'), findsOneWidget);
   });
 
+  testWidgets('browses an expansion and searches by fields', (tester) async {
+    Map<String, String>? asked;
+    await tester.pumpWidget(
+      DigimonApp(
+        store: MemoryStore(const CollectionData()),
+        findVersions: (code) async => [
+          CardVersion(
+            id: '1',
+            card: CardInfo(code: code, name: 'Shoutmon'),
+            label: 'Version of $code',
+          ),
+        ],
+        searchCards: (_, _) async => const [],
+        coverSource: noCovers,
+        scanText: (_) async => null,
+        arsPerUsd: () async => 1000,
+        setCards: (_) async => const [
+          CardMatch(code: 'BT10-008', name: 'Shoutmon', type: 'Digimon'),
+        ],
+        filterCards: (fields) async {
+          asked = Map.of(fields);
+          return const [
+            CardMatch(code: 'BT21-021', name: 'OmniShoutmon', type: 'Digimon'),
+          ];
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Romance Dawn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BT10-008'));
+    await tester.pumpAndSettle();
+    expect(find.text('Version of BT10-008'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Card details'));
+    await tester.pumpAndSettle();
+    expect(find.text('In your collection'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Advanced search'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'shout');
+    for (var i = 0; i < 3; i++) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Show cards'));
+    await tester.pumpAndSettle();
+    expect(asked, {'n': 'shout'});
+    expect(find.text('OmniShoutmon'), findsOneWidget);
+    expect(find.byTooltip('Card details BT21-021'), findsOneWidget);
+  });
+
+  testWidgets('tapping an owned card opens its sheet', (tester) async {
+    await tester.pumpWidget(
+      DigimonApp(
+        store: MemoryStore(
+          const CollectionData(
+            containers: [StorageContainer.box(id: 'x', name: 'Xros Heart')],
+            entries: [
+              Entry(cardId: '1', containerId: 'x', count: 2, group: ''),
+            ],
+            cards: {
+              '1': StoredCard(
+                card: CardInfo(code: 'BT10-087', name: 'Taiki Kudo'),
+                label: 'Taiki Kudo',
+              ),
+            },
+          ),
+        ),
+        findVersions: (code) async => [
+          CardVersion(
+            id: '1',
+            card: CardInfo(code: code, name: 'Taiki Kudo'),
+            label: 'Taiki Kudo',
+          ),
+        ],
+        cardDetails: (code) async => CardDetails(
+          code: code,
+          name: 'Taiki Kudo',
+          stats: const {'Play cost': '3'},
+        ),
+        searchCards: (_, _) async => const [],
+        coverSource: noCovers,
+        scanText: (_) async => null,
+        arsPerUsd: () async => 1000,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Collection'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2 x Taiki Kudo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Play cost'), findsOneWidget);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.text('Xros Heart'), findsWidgets);
+  });
+
   testWidgets('a new box can be created in Setup', (tester) async {
     final store = MemoryStore(const CollectionData());
     await tester.pumpWidget(

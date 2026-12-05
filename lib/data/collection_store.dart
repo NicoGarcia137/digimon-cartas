@@ -32,6 +32,7 @@ class StoredCard {
     this.imageUrl,
     this.marketUsd,
     this.medianUsd,
+    this.setName = '',
   });
 
   final CardInfo card;
@@ -39,6 +40,9 @@ class StoredCard {
   final String? imageUrl;
   final double? marketUsd;
   final double? medianUsd;
+
+  /// Expansion this version was printed in.
+  final String setName;
 }
 
 /// Everything the user owns and has configured.
@@ -163,6 +167,7 @@ class CollectionStore {
           'imageUrl': value.imageUrl,
           'marketUsd': value.marketUsd,
           'medianUsd': value.medianUsd,
+          'setName': value.setName,
         },
     },
     'saleDecisions': {
@@ -229,6 +234,7 @@ class CollectionStore {
           imageUrl: value['imageUrl'] as String?,
           marketUsd: (value['marketUsd'] as num?)?.toDouble(),
           medianUsd: (value['medianUsd'] as num?)?.toDouble(),
+          setName: value['setName'] as String? ?? '',
         ),
     },
     saleDecisions: {

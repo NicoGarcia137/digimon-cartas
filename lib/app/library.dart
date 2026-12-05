@@ -51,6 +51,7 @@ Added addCopy(
         imageUrl: version.imageUrl,
         marketUsd: price?.market,
         medianUsd: price?.median,
+        setName: version.setName,
       ),
     },
     overrides: destination == null
@@ -239,6 +240,7 @@ CollectionData updatePrices(CollectionData data, List<CardVersion> versions) {
       imageUrl: old.imageUrl,
       marketUsd: price.market,
       medianUsd: price.median,
+      setName: version.setName,
     );
   }
   return data.copyWith(cards: cards);

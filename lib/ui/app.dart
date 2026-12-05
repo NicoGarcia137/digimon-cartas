@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/card_catalog.dart';
 import '../data/collection_store.dart';
 import 'add_page.dart';
+import 'card_page.dart';
 import 'collection_page.dart';
 import 'cover_dialog.dart';
 import 'setup_page.dart';
@@ -20,6 +21,19 @@ typedef SearchCards = Future<List<CardMatch>> Function(
 /// Reads the text of a photographed card; null when cancelled.
 typedef ScanText = Future<String?> Function(BuildContext context);
 
+/// Base designs of one expansion.
+typedef SetCards = Future<List<CardMatch>> Function(int setId);
+
+/// Cards matching several fields.
+typedef FilterCards = Future<List<CardMatch>> Function(
+  Map<String, String> fields,
+);
+
+Future<CardDetails?> _noDetails(String code) async => null;
+Future<List<CardMatch>> _noSetCards(int setId) async => const [];
+Future<List<CardMatch>> _noMatches(Map<String, String> fields) async =>
+    const [];
+
 /// Saves a change and then shows it; a failed save leaves the screen as it was.
 typedef Apply = Future<void> Function(CollectionData data);
 
@@ -32,6 +46,9 @@ class DigimonApp extends StatefulWidget {
     required this.scanText,
     required this.coverSource,
     required this.arsPerUsd,
+    this.setCards = _noSetCards,
+    this.cardDetails = _noDetails,
+    this.filterCards = _noMatches,
   });
 
   final CollectionStore store;
@@ -39,6 +56,9 @@ class DigimonApp extends StatefulWidget {
   final SearchCards searchCards;
   final ScanText scanText;
   final CoverSource coverSource;
+  final SetCards setCards;
+  final Future<CardDetails?> Function(String code) cardDetails;
+  final FilterCards filterCards;
   final Future<double> Function() arsPerUsd;
 
   @override
@@ -82,6 +102,12 @@ class _DigimonAppState extends State<DigimonApp> {
   Widget build(BuildContext context) =>
       MaterialApp(title: 'Digimon Cards', theme: appTheme(), home: _home());
 
+  CardLookup get _lookup => CardLookup(
+    versions: widget.findVersions,
+    details: widget.cardDetails,
+    arsPerUsd: _rate,
+  );
+
   Widget _home() {
     final data = _data;
     if (data == null) {
@@ -112,15 +138,25 @@ class _DigimonAppState extends State<DigimonApp> {
             findVersions: widget.findVersions,
             searchCards: widget.searchCards,
             scanText: widget.scanText,
+            sets: widget.coverSource.sets,
+            setCards: widget.setCards,
+            filterCards: widget.filterCards,
             arsPerUsd: _rate,
+            lookup: _lookup,
           ),
           CollectionPage(
+            lookup: _lookup,
             data: data,
             apply: _apply,
             findVersions: widget.findVersions,
             arsPerUsd: _rate,
           ),
-          SetupPage(data: data, apply: _apply, coverSource: widget.coverSource),
+          SetupPage(
+            lookup: _lookup,
+            data: data,
+            apply: _apply,
+            coverSource: widget.coverSource,
+          ),
         ],
       ),
       bottomNavigationBar: CupertinoTabBar(

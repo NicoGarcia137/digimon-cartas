@@ -23,6 +23,7 @@ void main() {
   late List<String> requests;
   var online = true;
   var reprintSets = <String>[];
+  var lastQuery = <String, String>{};
   var now = DateTime.utc(2026, 12, 5);
 
   final pages = <String, String>{
@@ -70,6 +71,7 @@ void main() {
       }
       if (uri.host == 'digimoncard.io') {
         final query = uri.queryParameters;
+        lastQuery = query;
         if (query['card'] == 'BT10-008') {
           return jsonEncode([
             {
@@ -77,6 +79,13 @@ void main() {
               'digi_type': 'General',
               'digi_type2': 'Xros Heart',
               'set_name': reprintSets,
+              'name': 'Shoutmon',
+              'level': 3,
+              'play_cost': 3,
+              'dp': 3000,
+              'evolution_cost': null,
+              'main_effect': 'Draw 1.',
+              'source_effect': '',
             },
           ]);
         }
@@ -218,6 +227,40 @@ void main() {
       ('600', 'Advanced Booster'),
       ('700', 'Premium Deck Set'),
     ]);
+  });
+
+  test('lists one base design per card of a set, by code', () async {
+    pages['/tcgplayer/63/1/products'] = results([
+      product(101, 'Dorulumon', 'BT10-009'),
+      product(102, 'Shoutmon (Alternate Art)', 'BT10-008'),
+      product(100, 'Shoutmon', 'BT10-008'),
+      {'productId': 103, 'name': 'Booster Box', 'extendedData': <Object>[]},
+    ]);
+    final cards = await catalog().setCards(1);
+    expect(cards.map((c) => (c.code, c.name, c.imageUrl)), [
+      ('BT10-008', 'Shoutmon', 'https://img/100.jpg'),
+      ('BT10-009', 'Dorulumon', 'https://img/101.jpg'),
+    ]);
+  });
+
+  test('filters by several card fields at once, skipping empty ones', () async {
+    final found = await catalog().filter({
+      'n': 'taiki',
+      'color': 'red',
+      'level': ' ',
+    });
+    expect(found.map((m) => m.code), ['BT10-087', 'BT12-087']);
+    expect(lastQuery, {'n': 'taiki', 'color': 'red'});
+    expect(await catalog().filter({'level': ''}), isEmpty);
+  });
+
+  test('reads the full details printed on a card', () async {
+    final details = (await catalog().details('bt10-008'))!;
+    expect(details.name, 'Shoutmon');
+    expect(details.stats, {'Level': '3', 'Play cost': '3', 'DP': '3000'});
+    expect(details.traits, ['General', 'Xros Heart']);
+    expect(details.effects, {'Effect': 'Draw 1.'});
+    expect(await catalog().details('P-035'), isNull);
   });
 
   test('reads the blue dollar sell rate', () async {

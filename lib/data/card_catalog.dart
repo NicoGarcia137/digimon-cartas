@@ -37,11 +37,17 @@ enum SearchBy { name, trait }
 
 /// A card found by name or trait, before choosing a version.
 class CardMatch {
-  const CardMatch({required this.code, required this.name, required this.type});
+  const CardMatch({
+    required this.code,
+    required this.name,
+    required this.type,
+    this.imageUrl,
+  });
 
   final String code;
   final String name;
   final String type;
+  final String? imageUrl;
 }
 
 /// Games whose sealed products can label a container.
@@ -68,6 +74,33 @@ class Cover {
 
   final String name;
   final String imageUrl;
+}
+
+/// Everything printed on a card, for its detail sheet.
+class CardDetails {
+  const CardDetails({
+    required this.code,
+    required this.name,
+    this.type = '',
+    this.color = '',
+    this.rarity = '',
+    this.stats = const {},
+    this.traits = const [],
+    this.effects = const {},
+  });
+
+  final String code;
+  final String name;
+  final String type;
+  final String color;
+  final String rarity;
+
+  /// Label to printed number, only the ones the card has.
+  final Map<String, String> stats;
+  final List<String> traits;
+
+  /// Label to rules text.
+  final Map<String, String> effects;
 }
 
 typedef Fetch = Future<String> Function(Uri uri);
@@ -183,14 +216,104 @@ class CardCatalog {
           Cover(name: p['name'] as String, imageUrl: url),
   ];
 
-  /// Cards whose name or trait matches [query].
-  Future<List<CardMatch>> search(SearchBy by, String query) async {
-    final text = query.trim();
-    if (text.isEmpty) return const [];
-    final parameter = by == SearchBy.name ? 'n' : 'digitype';
+  /// The base design of every card of a Digimon set, ordered by code.
+  ///
+  /// Alternate editions carry a note in parentheses, so a name without one
+  /// is preferred.
+  Future<List<CardMatch>> setCards(int setId) async {
+    final base = <String, Map<String, dynamic>>{};
+    for (final p in await _results(
+      '$_base/$setId/products',
+      'products-$setId',
+    )) {
+      final code = _data(p)['Number']?.split(' ').first.toUpperCase();
+      if (code == null) continue;
+      final held = base[code];
+      if (held == null ||
+          ((held['name'] as String).contains('(') &&
+              !(p['name'] as String).contains('('))) {
+        base[code] = p;
+      }
+    }
+    return [
+      for (final code in base.keys.toList()..sort())
+        CardMatch(
+          code: code,
+          name: base[code]!['name'] as String,
+          type: _data(base[code]!)['CardType'] ?? '',
+          imageUrl: base[code]!['imageUrl'] as String?,
+        ),
+    ];
+  }
+
+  /// Null when digimoncard.io does not know the code.
+  Future<CardDetails?> details(String code) async {
+    final wanted = code.trim().toUpperCase();
     final List<dynamic> items;
     try {
-      items = await _cards(parameter, text);
+      items = await _cards({'card': wanted});
+    } on HttpException catch (error) {
+      if (error.message == 'HTTP 400') return null;
+      rethrow;
+    }
+    final card = items.where((i) => i['id'] == wanted).firstOrNull;
+    if (card == null) return null;
+    String text(String key) => card[key]?.toString().trim() ?? '';
+    Map<String, String> present(Map<String, String> keys) => {
+      for (final MapEntry(key: label, value: key) in keys.entries)
+        if (text(key).isNotEmpty) label: text(key),
+    };
+    return CardDetails(
+      code: wanted,
+      name: text('name'),
+      type: text('type'),
+      color: [
+        text('color'),
+        text('color2'),
+      ].where((c) => c.isNotEmpty).join(' / '),
+      rarity: text('rarity').toUpperCase(),
+      stats: present({
+        'Level': 'level',
+        'Play cost': 'play_cost',
+        'Digivolve': 'evolution_cost',
+        'DP': 'dp',
+      }),
+      traits: present({
+        for (final key in [
+          'form',
+          'attribute',
+          'digi_type',
+          'digi_type2',
+          'digi_type3',
+          'digi_type4',
+          'digi_type5',
+        ])
+          key: key,
+      }).values.toList(),
+      effects: present({
+        'Effect': 'main_effect',
+        'Inherited or security': 'source_effect',
+        'Alternative': 'alt_effect',
+      }),
+    );
+  }
+
+  /// Cards whose name or trait matches [query].
+  Future<List<CardMatch>> search(SearchBy by, String query) =>
+      filter({by == SearchBy.name ? 'n' : 'digitype': query});
+
+  /// Cards matching every non-empty field, named as digimoncard.io does:
+  /// n, desc, color, type, level, playcost, evocost, evocolor, dp,
+  /// attribute, stage, digitype.
+  Future<List<CardMatch>> filter(Map<String, String> fields) async {
+    final wanted = {
+      for (final MapEntry(:key, :value) in fields.entries)
+        if (value.trim().isNotEmpty) key: value.trim(),
+    };
+    if (wanted.isEmpty) return const [];
+    final List<dynamic> items;
+    try {
+      items = await _cards(wanted);
     } on HttpException catch (error) {
       // The service answers 400 when nothing matches.
       if (error.message == 'HTTP 400') return const [];
@@ -213,7 +336,7 @@ class CardCatalog {
   ) async {
     try {
       final items = [
-        for (final item in await _cards('card', code))
+        for (final item in await _cards({'card': code}))
           if (item['id'] == code) item,
       ];
       return (
@@ -242,9 +365,9 @@ class CardCatalog {
     }
   }
 
-  Future<List<dynamic>> _cards(String parameter, String value) async {
-    final url = Uri.parse(_search).replace(queryParameters: {parameter: value});
-    final key = base64Url.encode(utf8.encode('$parameter=$value'));
+  Future<List<dynamic>> _cards(Map<String, String> fields) async {
+    final url = Uri.parse(_search).replace(queryParameters: fields);
+    final key = base64Url.encode(utf8.encode(url.query));
     return await _json('$url', 'cards-$key') as List<dynamic>;
   }
 
