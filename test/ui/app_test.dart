@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:digimon_cartas/app/recommend.dart';
@@ -13,6 +14,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Keeps data in memory, since widget tests cannot wait on real files.
+/// Holds every save until [release] is completed.
+class SlowStore extends MemoryStore {
+  SlowStore(super.data);
+
+  final release = Completer<void>();
+
+  @override
+  Future<void> save(CollectionData next) async {
+    await release.future;
+    await super.save(next);
+  }
+}
+
 class MemoryStore extends CollectionStore {
   MemoryStore(this.data) : super(File('unused'));
 
@@ -434,6 +448,82 @@ void main() {
     await tester.tap(find.text('Export to Excel'));
     await tester.pumpAndSettle();
     expect(shared, contains('BT22-043;Terriermon;2'));
+  });
+
+  testWidgets('quick taps on the wishlist quantity are all counted', (
+    tester,
+  ) async {
+    final store = SlowStore(
+      const CollectionData(
+        wishlist: [Wish(cardId: '1', code: 'BT22-043', label: 'Terriermon')],
+      ),
+    );
+    await tester.pumpWidget(
+      DigimonApp(
+        store: store,
+        findVersions: (_) async => const [],
+        searchCards: (_, _) async => const [],
+        coverSource: noCovers,
+        scanText: (_) async => null,
+        arsPerUsd: () async => 1000,
+        shop: Shop(share: (_) async {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wishlist'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('One more BT22-043'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('One more BT22-043'));
+    await tester.pump();
+    store.release.complete();
+    await tester.pumpAndSettle();
+    expect(store.data.wishlist.single.quantity, 3);
+    expect(find.text('3 x Terriermon'), findsOneWidget);
+  });
+
+  testWidgets('a card sheet adds to the wishlist, hidden without a shop', (
+    tester,
+  ) async {
+    Future<MemoryStore> open(Shop? shop) async {
+      final store = MemoryStore(const CollectionData());
+      await tester.pumpWidget(
+        DigimonApp(
+          key: UniqueKey(),
+          store: store,
+          findVersions: (code) async => [
+            CardVersion(
+              id: '1',
+              card: CardInfo(code: code, name: 'Terriermon'),
+              label: 'Terriermon',
+            ),
+          ],
+          searchCards: (_, _) async => const [],
+          coverSource: noCovers,
+          scanText: (_) async => null,
+          arsPerUsd: () async => 1000,
+          shop: shop,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'BT22-043');
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Card details'));
+      await tester.pumpAndSettle();
+      return store;
+    }
+
+    final store = await open(Shop(share: (_) async {}));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to wishlist'));
+    await tester.pumpAndSettle();
+    expect(store.data.wishlist.single.code, 'BT22-043');
+
+    await open(null);
+    expect(find.text('Add to wishlist'), findsNothing);
+    expect(find.text('Wishlist'), findsNothing);
   });
 
   testWidgets('a new box can be created in Setup', (tester) async {

@@ -117,6 +117,17 @@ void main() {
     ]);
   });
 
+  test('data saved before decks and wishlist existed still loads', () async {
+    store.file.writeAsStringSync(
+      '{"version":1,"containers":[],"rules":[],"overrides":{},'
+      '"saleDecisions":{},"entries":[]}',
+    );
+    final data = await store.load();
+    expect(data.wishlist, isEmpty);
+    expect(data.decks, isEmpty);
+    expect(data.cards, isEmpty);
+  });
+
   test('a damaged file fails to load and is left untouched', () async {
     store.file.writeAsStringSync('{broken');
     await expectLater(store.load(), throwsFormatException);

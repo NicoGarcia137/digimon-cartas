@@ -8,6 +8,7 @@ import 'data/card_catalog.dart';
 import 'data/card_scanner.dart';
 import 'data/collection_store.dart';
 import 'data/meta_source.dart';
+import 'data/old_token.dart';
 import 'ui/app.dart';
 import 'ui/cover_dialog.dart';
 import 'ui/wishlist_page.dart';
@@ -18,9 +19,7 @@ Future<void> main() async {
   final cache = Directory('${(await getTemporaryDirectory()).path}/catalog');
   await cache.create(recursive: true);
   final catalog = CardCatalog(cache: cache);
-  // An earlier version kept an account token here; it is not used any more.
-  final oldToken = File('${documents.path}/cardtrader_token');
-  if (await oldToken.exists()) await oldToken.delete();
+  await removeOldToken(documents);
   final shop = Shop(
     share: (csv) async {
       final file = File('${cache.path}/wishlist.csv');

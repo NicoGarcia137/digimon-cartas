@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/wishlist.dart';
 import '../data/collection_store.dart';
-import 'app.dart';
 import 'widgets.dart';
 
 /// What the wishlist needs from outside the app.
@@ -18,12 +17,14 @@ class WishlistPage extends StatefulWidget {
   const WishlistPage({
     super.key,
     required this.data,
-    required this.apply,
+    required this.change,
     required this.shop,
   });
 
   final CollectionData data;
-  final Apply apply;
+
+  /// Saves a change made on the latest data.
+  final Future<void> Function(CollectionData Function(CollectionData)) change;
   final Shop shop;
 
   @override
@@ -47,10 +48,21 @@ class _WishlistPageState extends State<WishlistPage> {
     }
   }
 
-  Future<void> _quantity(Wish wish, int quantity) => _run(
-    () => widget.apply(setWishQuantity(widget.data, wish.cardId, quantity)),
-    'Could not save.',
-  );
+  /// Adds [step] to the quantity the card has when its turn comes.
+  Future<void> _quantity(Wish wish, int step) async {
+    try {
+      await widget.change((data) {
+        final now = data.wishlist
+            .where((w) => w.cardId == wish.cardId)
+            .firstOrNull;
+        return now == null
+            ? data
+            : setWishQuantity(data, wish.cardId, now.quantity + step);
+      });
+    } on Exception {
+      if (mounted) _say('Could not save.');
+    }
+  }
 
   Future<void> _export() => _run(
     () => widget.shop.share(wishlistCsv(widget.data)),
@@ -87,12 +99,12 @@ class _WishlistPageState extends State<WishlistPage> {
                 IconButton(
                   tooltip: 'One more ${w.code}',
                   icon: const Icon(CupertinoIcons.plus_circle),
-                  onPressed: () => _quantity(w, w.quantity + 1),
+                  onPressed: () => _quantity(w, 1),
                 ),
                 IconButton(
                   tooltip: 'One less ${w.code}',
                   icon: const Icon(CupertinoIcons.minus_circle),
-                  onPressed: () => _quantity(w, w.quantity - 1),
+                  onPressed: () => _quantity(w, -1),
                 ),
               ],
             ),

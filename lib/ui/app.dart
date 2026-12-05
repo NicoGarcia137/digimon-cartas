@@ -120,6 +120,17 @@ class _DigimonAppState extends State<DigimonApp> {
     _changes.value++;
   }
 
+  Future<void> _pending = Future.value();
+
+  /// Applies changes one after another, each on the result of the last, so
+  /// quick taps are not lost while a save is running.
+  Future<void> _change(CollectionData Function(CollectionData) change) {
+    final next = _pending.then((_) => _apply(change(_data!)));
+    // A failed save is reported to its caller and does not block the rest.
+    _pending = next.catchError((Object _) {});
+    return next;
+  }
+
   @override
   Widget build(BuildContext context) =>
       MaterialApp(title: 'Digimon Cards', theme: appTheme(), home: _home());
@@ -128,7 +139,9 @@ class _DigimonAppState extends State<DigimonApp> {
     versions: widget.findVersions,
     details: widget.cardDetails,
     arsPerUsd: _rate,
-    wish: widget.shop == null ? null : (wish) => _apply(addWish(_data!, wish)),
+    wish: widget.shop == null
+        ? null
+        : (wish) => _change((data) => addWish(data, wish)),
   );
 
   Widget _home() {
@@ -191,7 +204,7 @@ class _DigimonAppState extends State<DigimonApp> {
             coverSource: widget.coverSource,
           ),
           if (widget.shop case final shop?)
-            WishlistPage(data: data, apply: _apply, shop: shop),
+            WishlistPage(data: data, change: _change, shop: shop),
         ],
       ),
       bottomNavigationBar: CupertinoTabBar(
