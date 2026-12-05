@@ -23,12 +23,14 @@ class StorageContainer {
     required this.name,
     required this.capacity,
     required int this.pocketsPerPage,
+    this.coverUrl,
   });
 
   const StorageContainer.box({
     required this.id,
     required this.name,
     this.capacity = 400,
+    this.coverUrl,
   }) : pocketsPerPage = null;
 
   final String id;
@@ -37,6 +39,27 @@ class StorageContainer {
 
   /// Null for boxes, which have no pages.
   final int? pocketsPerPage;
+
+  /// Picture that labels the container, such as a booster box.
+  final String? coverUrl;
+
+  StorageContainer withCover(String? url) {
+    final pockets = pocketsPerPage;
+    return pockets == null
+        ? StorageContainer.box(
+            id: id,
+            name: name,
+            capacity: capacity,
+            coverUrl: url,
+          )
+        : StorageContainer.folder(
+            id: id,
+            name: name,
+            capacity: capacity,
+            pocketsPerPage: pockets,
+            coverUrl: url,
+          );
+  }
 
   int? get pageCount {
     final pockets = pocketsPerPage;

@@ -3,10 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import '../data/collection_store.dart';
 import '../domain/container.dart';
 import '../domain/routing.dart';
+import '../app/library.dart';
 import 'app.dart';
+import 'cover_dialog.dart';
 
 class SetupPage extends StatelessWidget {
-  const SetupPage({super.key, required this.data, required this.apply});
+  const SetupPage({
+    super.key,
+    required this.data,
+    required this.apply,
+    required this.coverSource,
+  });
+
+  final CoverSource coverSource;
 
   final CollectionData data;
   final Apply apply;
@@ -29,6 +38,51 @@ class SetupPage extends StatelessWidget {
     await _save(
       context,
       data.copyWith(containers: [...data.containers, created]),
+    );
+  }
+
+  Future<void> _pickCover(BuildContext context, StorageContainer target) async {
+    final url = await showDialog<String>(
+      context: context,
+      builder: (_) => CoverDialog(source: coverSource),
+    );
+    if (url == null || !context.mounted) return;
+    await _save(
+      context,
+      data.copyWith(
+        containers: [
+          for (final c in data.containers)
+            if (c.id == target.id) c.withCover(url) else c,
+        ],
+      ),
+    );
+  }
+
+  void _showContents(BuildContext context, StorageContainer container) {
+    final held =
+        data.entries.where((e) => e.containerId == container.id).toList()
+          ..sort((a, b) => (a.slot ?? 0).compareTo(b.slot ?? 0));
+    showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(container.name),
+        content: SizedBox(
+          width: 320,
+          height: 360,
+          child: ListView(
+            children: [
+              if (held.isEmpty) const Text('Empty.'),
+              for (final e in held)
+                ListTile(
+                  title: Text(
+                    '${e.count} x ${data.cards[e.cardId]?.label ?? e.cardId}',
+                  ),
+                  subtitle: Text(describePlace(data, container.id, e.slot)),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -73,6 +127,13 @@ class SetupPage extends StatelessWidget {
       Text('Folders and boxes', style: Theme.of(context).textTheme.titleLarge),
       for (final c in data.containers)
         ListTile(
+          leading: CoverImage(c.coverUrl),
+          onTap: () => _showContents(context, c),
+          trailing: IconButton(
+            tooltip: 'Box picture',
+            icon: const Icon(Icons.image),
+            onPressed: () => _pickCover(context, c),
+          ),
           title: Text(c.name),
           subtitle: Text(
             c.pocketsPerPage == null

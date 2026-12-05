@@ -42,6 +42,32 @@ class CardMatch {
   final String type;
 }
 
+/// Games whose sealed products can label a container.
+enum Game {
+  digimon(63, 'Digimon'),
+  onePiece(68, 'One Piece');
+
+  const Game(this.category, this.label);
+
+  final int category;
+  final String label;
+}
+
+class CardSet {
+  const CardSet({required this.id, required this.name});
+
+  final int id;
+  final String name;
+}
+
+/// Picture of a sealed product.
+class Cover {
+  const Cover({required this.name, required this.imageUrl});
+
+  final String name;
+  final String imageUrl;
+}
+
 typedef Fetch = Future<String> Function(Uri uri);
 
 Future<String> httpFetch(Uri uri) async {
@@ -109,6 +135,25 @@ class CardCatalog {
         ),
     ];
   }
+
+  Future<List<CardSet>> sets(Game game) async => [
+    for (final group in await _results(
+      'https://tcgcsv.com/tcgplayer/${game.category}/groups',
+      'groups-${game.category}',
+    ))
+      CardSet(id: group['groupId'] as int, name: group['name'] as String),
+  ];
+
+  /// Sealed products of a set: the ones without a card number.
+  Future<List<Cover>> covers(Game game, int setId) async => [
+    for (final p in await _results(
+      'https://tcgcsv.com/tcgplayer/${game.category}/$setId/products',
+      'sealed-${game.category}-$setId',
+    ))
+      if (!_data(p).containsKey('Number'))
+        if (p['imageUrl'] case final String url)
+          Cover(name: p['name'] as String, imageUrl: url),
+  ];
 
   /// Cards whose name or trait matches [query].
   Future<List<CardMatch>> search(SearchBy by, String query) async {

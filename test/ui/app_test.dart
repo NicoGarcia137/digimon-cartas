@@ -5,6 +5,7 @@ import 'package:digimon_cartas/data/collection_store.dart';
 import 'package:digimon_cartas/domain/container.dart';
 import 'package:digimon_cartas/domain/routing.dart';
 import 'package:digimon_cartas/ui/app.dart';
+import 'package:digimon_cartas/ui/cover_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +21,13 @@ class MemoryStore extends CollectionStore {
   @override
   Future<void> save(CollectionData next) async => data = next;
 }
+
+final noCovers = CoverSource(
+  sets: (_) async => const [CardSet(id: 1, name: 'Romance Dawn')],
+  covers: (_, _) async => const [
+    Cover(name: 'Booster Box', imageUrl: 'https://img/box.jpg'),
+  ],
+);
 
 void main() {
   testWidgets('adding a card shows where to put it and lists it', (
@@ -50,6 +58,7 @@ void main() {
           ),
         ],
         searchCards: (_, _) async => const [],
+        coverSource: noCovers,
         arsPerUsd: () async => 1000,
       ),
     );
@@ -73,6 +82,16 @@ void main() {
     await tester.tap(find.text('Collection'));
     await tester.pumpAndSettle();
     expect(find.text('1 x Alphamon'), findsOneWidget);
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tags'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'trade, deck');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.data.tags['1'], ['trade', 'deck']);
+    expect(find.textContaining('Tags: trade, deck'), findsOneWidget);
   });
 
   testWidgets('finds by name and puts the card in a new destination', (
@@ -97,6 +116,7 @@ void main() {
               type: 'Tamer',
             ),
         ],
+        coverSource: noCovers,
         arsPerUsd: () async => 1000,
       ),
     );
@@ -133,6 +153,7 @@ void main() {
         store: store,
         findVersions: (_) async => const [],
         searchCards: (_, _) async => const [],
+        coverSource: noCovers,
         arsPerUsd: () async => 1000,
       ),
     );
@@ -145,5 +166,15 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(store.data.containers.single.name, 'Xros Heart');
+
+    await tester.tap(find.byTooltip('Box picture'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('One Piece'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Romance Dawn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Booster Box'));
+    await tester.pumpAndSettle();
+    expect(store.data.containers.single.coverUrl, 'https://img/box.jpg');
   });
 }

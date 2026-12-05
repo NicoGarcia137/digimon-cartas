@@ -215,6 +215,18 @@ CollectionData moveToSale(CollectionData data, String cardId, String note) {
   return result;
 }
 
+/// Replaces a card's labels from a comma separated [text].
+CollectionData setTags(CollectionData data, String cardId, String text) {
+  final seen = <String>{};
+  final tags = [
+    for (final tag in text.split(',').map((t) => t.trim()))
+      if (tag.isNotEmpty && seen.add(tag.toLowerCase())) tag,
+  ];
+  final all = {...data.tags}..remove(cardId);
+  if (tags.isNotEmpty) all[cardId] = tags;
+  return data.copyWith(tags: all);
+}
+
 CollectionData updatePrices(CollectionData data, List<CardVersion> versions) {
   final cards = {...data.cards};
   for (final version in versions) {

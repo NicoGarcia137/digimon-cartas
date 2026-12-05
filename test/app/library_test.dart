@@ -115,6 +115,13 @@ void main() {
     expect(data.saleDecisions['100']!.note, 'good price');
   });
 
+  test('keeps several clean tags per card', () {
+    var data = setTags(setup, '100', ' Deck , trade,deck,, ');
+    expect(data.tags['100'], ['Deck', 'trade']);
+    data = setTags(data, '100', '  ');
+    expect(data.tags.containsKey('100'), isFalse);
+  });
+
   test('refreshes the saved prices of an owned card', () {
     final data = updatePrices(addTimes(setup, 1), const [
       CardVersion(

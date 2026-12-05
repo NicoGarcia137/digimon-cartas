@@ -176,6 +176,25 @@ void main() {
     );
   });
 
+  test('lists the sets and sealed boxes of a game', () async {
+    pages['/tcgplayer/68/groups'] = results([
+      {'groupId': 9, 'abbreviation': 'OP01', 'name': 'Romance Dawn'},
+    ]);
+    pages['/tcgplayer/68/9/products'] = results([
+      product(300, 'Luffy', 'OP01-001'),
+      {
+        'productId': 301,
+        'name': 'Romance Dawn - Booster Box',
+        'imageUrl': 'https://img/301.jpg',
+        'extendedData': <Object>[],
+      },
+    ]);
+    final sets = await catalog().sets(Game.onePiece);
+    expect(sets.single.name, 'Romance Dawn');
+    final covers = await catalog().covers(Game.onePiece, sets.single.id);
+    expect(covers.map((c) => c.imageUrl), ['https://img/301.jpg']);
+  });
+
   test('reads the blue dollar sell rate', () async {
     expect(await catalog().arsPerUsd(), 1660);
   });

@@ -50,6 +50,7 @@ class CollectionData {
     this.saleDecisions = const {},
     this.entries = const [],
     this.cards = const {},
+    this.tags = const {},
     this.fallbackContainerId,
     this.saleContainerId,
     this.saleThresholdUsd,
@@ -69,6 +70,9 @@ class CollectionData {
   /// Keyed by card version id.
   final Map<String, StoredCard> cards;
 
+  /// The user's own labels, keyed by card version id.
+  final Map<String, List<String>> tags;
+
   /// Where cards without a matching rule go.
   final String? fallbackContainerId;
   final String? saleContainerId;
@@ -81,6 +85,7 @@ class CollectionData {
     Map<String, SaleDecision>? saleDecisions,
     List<Entry>? entries,
     Map<String, StoredCard>? cards,
+    Map<String, List<String>>? tags,
     String? fallbackContainerId,
     String? saleContainerId,
     double? Function()? saleThresholdUsd,
@@ -91,6 +96,7 @@ class CollectionData {
     saleDecisions: saleDecisions ?? this.saleDecisions,
     entries: entries ?? this.entries,
     cards: cards ?? this.cards,
+    tags: tags ?? this.tags,
     fallbackContainerId: fallbackContainerId ?? this.fallbackContainerId,
     saleContainerId: saleContainerId ?? this.saleContainerId,
     saleThresholdUsd: saleThresholdUsd == null
@@ -135,6 +141,7 @@ class CollectionStore {
           'name': c.name,
           'capacity': c.capacity,
           'pocketsPerPage': c.pocketsPerPage,
+          'coverUrl': c.coverUrl,
         },
     ],
     'rules': [
@@ -142,6 +149,7 @@ class CollectionStore {
         {'field': r.field.name, 'value': r.value, 'containerId': r.containerId},
     ],
     'overrides': data.overrides,
+    'tags': data.tags,
     'fallbackContainerId': data.fallbackContainerId,
     'saleContainerId': data.saleContainerId,
     'saleThresholdUsd': data.saleThresholdUsd,
@@ -181,12 +189,14 @@ class CollectionStore {
                 id: c['id'] as String,
                 name: c['name'] as String,
                 capacity: c['capacity'] as int,
+                coverUrl: c['coverUrl'] as String?,
               )
             : StorageContainer.folder(
                 id: c['id'] as String,
                 name: c['name'] as String,
                 capacity: c['capacity'] as int,
                 pocketsPerPage: c['pocketsPerPage'] as int,
+                coverUrl: c['coverUrl'] as String?,
               ),
     ],
     rules: [
@@ -198,6 +208,11 @@ class CollectionStore {
         ),
     ],
     overrides: Map<String, String>.from(json['overrides'] as Map),
+    tags: {
+      for (final MapEntry(:key, :value)
+          in (json['tags'] as Map<String, dynamic>? ?? const {}).entries)
+        key: List<String>.from(value as List),
+    },
     fallbackContainerId: json['fallbackContainerId'] as String?,
     saleContainerId: json['saleContainerId'] as String?,
     saleThresholdUsd: (json['saleThresholdUsd'] as num?)?.toDouble(),

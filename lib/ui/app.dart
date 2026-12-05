@@ -4,6 +4,7 @@ import '../data/card_catalog.dart';
 import '../data/collection_store.dart';
 import 'add_page.dart';
 import 'collection_page.dart';
+import 'cover_dialog.dart';
 import 'setup_page.dart';
 
 typedef FindVersions = Future<List<CardVersion>> Function(String code);
@@ -22,12 +23,14 @@ class DigimonApp extends StatefulWidget {
     required this.store,
     required this.findVersions,
     required this.searchCards,
+    required this.coverSource,
     required this.arsPerUsd,
   });
 
   final CollectionStore store;
   final FindVersions findVersions;
   final SearchCards searchCards;
+  final CoverSource coverSource;
   final Future<double> Function() arsPerUsd;
 
   @override
@@ -113,7 +116,7 @@ class _DigimonAppState extends State<DigimonApp> {
             findVersions: widget.findVersions,
             arsPerUsd: _rate,
           ),
-          SetupPage(data: data, apply: _apply),
+          SetupPage(data: data, apply: _apply, coverSource: widget.coverSource),
         ],
       ),
       bottomNavigationBar: NavigationBar(

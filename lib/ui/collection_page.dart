@@ -37,6 +37,38 @@ class _CollectionPageState extends State<CollectionPage> {
     }
   }
 
+  Future<void> _editTags(String cardId) async {
+    var text = widget.data.tags[cardId]?.join(', ') ?? '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Tags'),
+        content: TextFormField(
+          initialValue: text,
+          decoration: const InputDecoration(
+            labelText: 'Separate tags with commas',
+          ),
+          onChanged: (value) => text = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    await _run(() => setTags(widget.data, cardId, result));
+  }
+
+  String _tagLine(List<String>? tags) =>
+      tags == null ? '' : '\nTags: ${tags.join(', ')}';
+
   Future<void> _refreshPrices() async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _refreshing = true);
@@ -63,9 +95,10 @@ class _CollectionPageState extends State<CollectionPage> {
     final shown = [
       for (final entry in data.entries)
         if (data.cards[entry.cardId] case final stored?
-            when '${stored.card.code} ${stored.label}'.toLowerCase().contains(
-              wanted,
-            ))
+            when '${stored.card.code} ${stored.label} '
+                    '${data.tags[entry.cardId]?.join(' ') ?? ''}'
+                .toLowerCase()
+                .contains(wanted))
           (entry, stored),
     ];
     final total = data.entries.fold(
@@ -77,7 +110,7 @@ class _CollectionPageState extends State<CollectionPage> {
       children: [
         TextField(
           decoration: const InputDecoration(
-            labelText: 'Search by name or code',
+            labelText: 'Search by name, code or tag',
           ),
           onChanged: (value) => setState(() => _query = value),
         ),
@@ -99,15 +132,19 @@ class _CollectionPageState extends State<CollectionPage> {
               '${stored.card.code} - '
               '${describePlace(data, entry.containerId, entry.slot)}\n'
               'Market ${priceText(stored.marketUsd, widget.arsPerUsd)}\n'
-              'Median ${priceText(stored.medianUsd, widget.arsPerUsd)}',
+              'Median ${priceText(stored.medianUsd, widget.arsPerUsd)}'
+              '${_tagLine(data.tags[entry.cardId])}',
             ),
             trailing: PopupMenuButton<String>(
-              onSelected: (action) => _run(
-                () => action == 'sell'
-                    ? moveToSale(widget.data, entry.cardId, '')
-                    : removeCopy(widget.data, entry),
-              ),
+              onSelected: (action) => action == 'tags'
+                  ? _editTags(entry.cardId)
+                  : _run(
+                      () => action == 'sell'
+                          ? moveToSale(widget.data, entry.cardId, '')
+                          : removeCopy(widget.data, entry),
+                    ),
               itemBuilder: (_) => [
+                const PopupMenuItem(value: 'tags', child: Text('Edit tags')),
                 if (entry.containerId != data.saleContainerId)
                   const PopupMenuItem(
                     value: 'sell',

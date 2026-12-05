@@ -32,7 +32,7 @@ void main() {
             capacity: 480,
             pocketsPerPage: 12,
           ),
-          StorageContainer.box(id: 'x', name: 'Xros Heart'),
+          StorageContainer.box(id: 'x', name: 'Xros Heart', coverUrl: 'u'),
         ],
         rules: [
           RoutingRule(
@@ -42,6 +42,9 @@ void main() {
           ),
         ],
         overrides: {'BT10-008': 'p'},
+        tags: {
+          'BT1-010': ['trade', 'deck'],
+        },
         fallbackContainerId: 'x',
         saleContainerId: 'p',
         saleThresholdUsd: 5,
@@ -82,6 +85,8 @@ void main() {
     expect(data.rules.single.field, RuleField.trait);
     expect(data.rules.single.containerId, 'x');
     expect(data.overrides, {'BT10-008': 'p'});
+    expect(data.tags['BT1-010'], ['trade', 'deck']);
+    expect(data.containers.last.coverUrl, 'u');
     expect(data.fallbackContainerId, 'x');
     expect(data.saleContainerId, 'p');
     expect(data.saleThresholdUsd, 5);
