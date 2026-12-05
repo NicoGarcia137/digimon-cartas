@@ -1,0 +1,141 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:digimon_cartas/data/card_catalog.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+String results(List<Object> items) => jsonEncode({'results': items});
+
+Map<String, Object> product(int id, String name, String number) => {
+  'productId': id,
+  'name': name,
+  'imageUrl': 'https://img/$id.jpg',
+  'extendedData': [
+    {'name': 'Number', 'value': '$number U'},
+    {'name': 'Rarity', 'value': 'Uncommon'},
+    {'name': 'DigimonType', 'value': 'Mini Dragon/Xros Heart'},
+    {'name': 'DigimonForm', 'value': 'Rookie'},
+  ],
+};
+
+void main() {
+  late Directory cache;
+  late List<String> requests;
+  var online = true;
+  var now = DateTime.utc(2026, 12, 5);
+
+  final pages = <String, String>{
+    '/tcgplayer/63/groups': results([
+      {'groupId': 1, 'abbreviation': 'BT-10'},
+      {'groupId': 2, 'abbreviation': 'BT-10_PR'},
+      {'groupId': 3, 'abbreviation': 'BT-1'},
+      {'groupId': 4, 'abbreviation': 'BT01-03A'},
+      {'groupId': 5, 'abbreviation': 'D-PR'},
+    ]),
+    '/tcgplayer/63/1/products': results([
+      product(100, 'Shoutmon', 'BT10-008'),
+      product(101, 'Shoutmon (Alternate Art)', 'BT10-008'),
+      product(102, 'Dorulumon', 'BT10-009'),
+      {'productId': 103, 'name': 'Booster Box', 'extendedData': <Object>[]},
+    ]),
+    '/tcgplayer/63/1/prices': results([
+      {
+        'productId': 100,
+        'subTypeName': 'Normal',
+        'marketPrice': 0.16,
+        'midPrice': 0.2,
+      },
+      {
+        'productId': 101,
+        'subTypeName': 'Foil',
+        'marketPrice': 12,
+        'midPrice': null,
+      },
+    ]),
+    '/tcgplayer/63/2/products': results([]),
+    '/tcgplayer/63/2/prices': results([]),
+  };
+
+  CardCatalog catalog() => CardCatalog(
+    cache: cache,
+    now: () => now,
+    fetch: (uri) async {
+      if (!online) throw const SocketException('offline');
+      requests.add(uri.path);
+      if (uri.host == 'api.bluelytics.com.ar') {
+        return jsonEncode({
+          'blue': {'value_sell': 1660.0},
+        });
+      }
+      return pages[uri.path] ?? results([]);
+    },
+  );
+
+  setUp(() {
+    cache = Directory.systemTemp.createTempSync('catalog');
+    requests = [];
+    online = true;
+    now = DateTime.now();
+  });
+  tearDown(() => cache.deleteSync(recursive: true));
+
+  test('finds every version of a code with traits and prices', () async {
+    final versions = await catalog().versions('bt10-008');
+    expect(versions.map((v) => v.id), ['100', '101']);
+    expect(versions.first.card.code, 'BT10-008');
+    expect(versions.first.card.name, 'Shoutmon');
+    expect(versions.first.card.traits, ['Mini Dragon', 'Xros Heart', 'Rookie']);
+    expect(versions.first.imageUrl, 'https://img/100.jpg');
+    expect(versions.first.prices.single.market, 0.16);
+    expect(versions.first.prices.single.median, 0.2);
+    expect(versions.last.prices.single.printing, 'Foil');
+    expect(versions.last.prices.single.median, isNull);
+  });
+
+  test('asks only for the sets that match the code', () async {
+    await catalog().versions('BT10-008');
+    expect(requests, isNot(contains('/tcgplayer/63/3/products')));
+    expect(requests, isNot(contains('/tcgplayer/63/4/products')));
+  });
+
+  test('matches release ranges and promo codes', () async {
+    await catalog().versions('BT2-001');
+    expect(requests, contains('/tcgplayer/63/4/products'));
+    await catalog().versions('P-035');
+    expect(requests, contains('/tcgplayer/63/5/products'));
+  });
+
+  test('uses the cache for a day, then asks again', () async {
+    await catalog().versions('BT10-008');
+    requests.clear();
+    await catalog().versions('BT10-008');
+    expect(requests, isEmpty);
+    now = now.add(const Duration(days: 2));
+    await catalog().versions('BT10-008');
+    expect(requests, contains('/tcgplayer/63/1/prices'));
+  });
+
+  test('keeps working offline with old data, and fails without any', () async {
+    await catalog().versions('BT10-008');
+    online = false;
+    now = now.add(const Duration(days: 30));
+    expect(await catalog().versions('BT10-008'), hasLength(2));
+    await expectLater(
+      catalog().versions('P-035'),
+      throwsA(isA<SocketException>()),
+    );
+  });
+
+  test('drops the code and the edition from the card name', () async {
+    pages['/tcgplayer/63/5/products'] = results([
+      product(200, 'Red Memory Boost! - P-035 (Box Promotion)', 'P-035'),
+    ]);
+    final version = (await catalog().versions('P-035')).single;
+    expect(version.card.name, 'Red Memory Boost!');
+    expect(version.label, 'Red Memory Boost! - P-035 (Box Promotion)');
+  });
+
+  test('reads the blue dollar sell rate', () async {
+    expect(await catalog().arsPerUsd(), 1660);
+  });
+}

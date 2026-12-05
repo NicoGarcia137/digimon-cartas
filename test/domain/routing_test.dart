@@ -41,11 +41,7 @@ void main() {
   test('a code rule matches the whole code only', () {
     const byCode = CardRouter(
       rules: [
-        RoutingRule(
-          field: RuleField.code,
-          value: 'bt1-01',
-          containerId: 'a',
-        ),
+        RoutingRule(field: RuleField.code, value: 'bt1-01', containerId: 'a'),
       ],
       fallbackContainerId: 'unsorted',
     );
