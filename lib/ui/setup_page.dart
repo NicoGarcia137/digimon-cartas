@@ -1,11 +1,12 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/collection_store.dart';
 import '../domain/container.dart';
 import '../domain/routing.dart';
-import '../app/library.dart';
 import 'app.dart';
 import 'cover_dialog.dart';
+import 'widgets.dart';
 
 class SetupPage extends StatelessWidget {
   const SetupPage({
@@ -54,34 +55,6 @@ class SetupPage extends StatelessWidget {
           for (final c in data.containers)
             if (c.id == target.id) c.withCover(url) else c,
         ],
-      ),
-    );
-  }
-
-  void _showContents(BuildContext context, StorageContainer container) {
-    final held =
-        data.entries.where((e) => e.containerId == container.id).toList()
-          ..sort((a, b) => (a.slot ?? 0).compareTo(b.slot ?? 0));
-    showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(container.name),
-        content: SizedBox(
-          width: 320,
-          height: 360,
-          child: ListView(
-            children: [
-              if (held.isEmpty) const Text('Empty.'),
-              for (final e in held)
-                ListTile(
-                  title: Text(
-                    '${e.count} x ${data.cards[e.cardId]?.label ?? e.cardId}',
-                  ),
-                  subtitle: Text(describePlace(data, container.id, e.slot)),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -139,10 +112,10 @@ class SetupPage extends StatelessWidget {
           child: ListTile(
             contentPadding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
             leading: CoverImage(c.coverUrl),
-            onTap: () => _showContents(context, c),
+            onTap: () => showContents(context, data, c),
             trailing: IconButton(
               tooltip: 'Box picture',
-              icon: const Icon(Icons.image),
+              icon: const Icon(CupertinoIcons.photo),
               onPressed: () => _pickCover(context, c),
             ),
             title: Text(
@@ -207,7 +180,7 @@ class SetupPage extends StatelessWidget {
           subtitle: Text(_containerName(rule.containerId)),
           trailing: IconButton(
             tooltip: 'Delete rule',
-            icon: const Icon(Icons.delete),
+            icon: const Icon(CupertinoIcons.delete),
             onPressed: () => _save(
               context,
               data.copyWith(

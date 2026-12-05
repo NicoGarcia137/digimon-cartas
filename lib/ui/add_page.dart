@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoIcons, CupertinoSlidingSegmentedControl;
 import 'package:material_ui/material_ui.dart';
 
 import '../app/library.dart';
@@ -158,25 +160,27 @@ class _AddPageState extends State<AddPage> {
     children: [
       FilledButton.icon(
         onPressed: _busy ? null : _scan,
-        icon: const Icon(Icons.photo_camera),
+        icon: const Icon(CupertinoIcons.camera_fill),
         label: const Text('Scan card'),
       ),
       const SizedBox(height: 12),
-      SegmentedButton<SearchBy?>(
-        segments: const [
-          ButtonSegment(value: null, label: Text('Code')),
-          ButtonSegment(value: SearchBy.name, label: Text('Name')),
-          ButtonSegment(value: SearchBy.trait, label: Text('Archetype')),
-        ],
-        selected: {_by},
-        emptySelectionAllowed: true,
-        onSelectionChanged: (selected) => setState(() {
-          _by = selected.firstOrNull;
+      // The control needs non-null values; null means "by code".
+      CupertinoSlidingSegmentedControl<String>(
+        groupValue: _by?.name ?? 'code',
+        children: const {
+          'code': Text('Code'),
+          'name': Text('Name'),
+          'trait': Text('Archetype'),
+        },
+        onValueChanged: (value) => setState(() {
+          _by = SearchBy.values.asNameMap()[value];
           _versions = const [];
           _matches = const [];
+          _codes = const [];
           _message = null;
         }),
       ),
+      const SizedBox(height: 12),
       TextField(
         controller: _code,
         decoration: InputDecoration(
@@ -187,7 +191,7 @@ class _AddPageState extends State<AddPage> {
           },
           suffixIcon: IconButton(
             tooltip: 'Search',
-            icon: const Icon(Icons.search),
+            icon: const Icon(CupertinoIcons.search),
             onPressed: _search,
           ),
         ),
@@ -307,7 +311,7 @@ class _AddDialogState extends State<_AddDialog> {
             onPressed: _newContainer,
             child: const Text('New folder or box'),
           ),
-          SwitchListTile(
+          SwitchListTile.adaptive(
             title: const Text('Send to sale folder'),
             value: _sell,
             onChanged: (value) => setState(() => _sell = value),

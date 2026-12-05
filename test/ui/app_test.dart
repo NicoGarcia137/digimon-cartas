@@ -6,6 +6,7 @@ import 'package:digimon_cartas/domain/container.dart';
 import 'package:digimon_cartas/domain/routing.dart';
 import 'package:digimon_cartas/ui/app.dart';
 import 'package:digimon_cartas/ui/cover_dialog.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSearchTextField;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -169,6 +170,47 @@ void main() {
     await tester.tap(find.text('Scan card'));
     await tester.pumpAndSettle();
     expect(find.text('Found BT10-087'), findsOneWidget);
+  });
+
+  testWidgets('the collection can be searched by container', (tester) async {
+    await tester.pumpWidget(
+      DigimonApp(
+        store: MemoryStore(
+          const CollectionData(
+            containers: [
+              StorageContainer.box(id: 'x', name: 'Xros Heart'),
+              StorageContainer.box(id: 'r', name: 'Royal Knights'),
+            ],
+            entries: [
+              Entry(cardId: '1', containerId: 'x', count: 3, group: ''),
+            ],
+            cards: {
+              '1': StoredCard(
+                card: CardInfo(code: 'BT10-087', name: 'Taiki Kudo'),
+                label: 'Taiki Kudo',
+              ),
+            },
+          ),
+        ),
+        findVersions: (_) async => const [],
+        searchCards: (_, _) async => const [],
+        coverSource: noCovers,
+        scanText: (_) async => null,
+        arsPerUsd: () async => 1000,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Collection'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Containers'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoSearchTextField), 'xros');
+    await tester.pumpAndSettle();
+    expect(find.text('Royal Knights'), findsNothing);
+    expect(find.text('3 cards'), findsOneWidget);
+    await tester.tap(find.text('Xros Heart'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 x Taiki Kudo'), findsOneWidget);
   });
 
   testWidgets('a new box can be created in Setup', (tester) async {

@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 /// Night navy surfaces with the blue and yellow of the app logo.
 ThemeData appTheme() {
   const yellow = Color(0xFFF2C62C);
-  const night = Color(0xFF0A0E1A);
-  const panel = Color(0xFF141B2E);
-  const raised = Color(0xFF1D2740);
+  const night = Color(0xFF05070F);
+  const panel = Color(0xFF151A2A);
+  const raised = Color(0xFF222A40);
   final scheme =
       ColorScheme.fromSeed(
         seedColor: const Color(0xFF1B3F9C),
@@ -24,23 +24,25 @@ ThemeData appTheme() {
         outline: const Color(0xFF5A678C),
         outlineVariant: const Color(0xFF2B3654),
       );
-  const radius = BorderRadius.all(Radius.circular(14));
+  const radius = BorderRadius.all(Radius.circular(12));
   return ThemeData(
+    // iOS scrolling, page transitions and adaptive controls on Android too.
+    platform: TargetPlatform.iOS,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: const Color(0x14FFFFFF),
     colorScheme: scheme,
     scaffoldBackgroundColor: night,
     appBarTheme: const AppBarTheme(
+      centerTitle: false,
+      toolbarHeight: 72,
       backgroundColor: night,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
-        fontSize: 26,
-        fontWeight: FontWeight.w800,
+        fontSize: 34,
+        fontWeight: FontWeight.w700,
         letterSpacing: -0.5,
         color: Color(0xFFEDF0FA),
       ),
-    ),
-    navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: panel,
-      indicatorColor: Color(0xFF1F449E),
     ),
     cardTheme: const CardThemeData(
       color: panel,

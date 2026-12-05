@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoIcons, CupertinoTabBar;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/card_catalog.dart';
@@ -121,13 +123,25 @@ class _DigimonAppState extends State<DigimonApp> {
           SetupPage(data: data, apply: _apply, coverSource: widget.coverSource),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (tab) => setState(() => _tab = tab),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.add), label: 'Add'),
-          NavigationDestination(icon: Icon(Icons.style), label: 'Collection'),
-          NavigationDestination(icon: Icon(Icons.settings), label: 'Setup'),
+      bottomNavigationBar: CupertinoTabBar(
+        currentIndex: _tab,
+        onTap: (tab) => setState(() => _tab = tab),
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.plus_circle),
+            activeIcon: Icon(CupertinoIcons.plus_circle_fill),
+            label: 'Add',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.square_stack),
+            activeIcon: Icon(CupertinoIcons.square_stack_fill),
+            label: 'Collection',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.gear),
+            activeIcon: Icon(CupertinoIcons.gear_solid),
+            label: 'Setup',
+          ),
         ],
       ),
     );

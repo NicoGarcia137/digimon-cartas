@@ -1,8 +1,14 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show
+        CupertinoIcons,
+        CupertinoSearchTextField,
+        CupertinoSlidingSegmentedControl;
 import 'package:material_ui/material_ui.dart';
 
 import '../app/library.dart';
 import '../data/collection_store.dart';
 import 'app.dart';
+import 'cover_dialog.dart';
 import 'widgets.dart';
 
 class CollectionPage extends StatefulWidget {
@@ -25,6 +31,7 @@ class CollectionPage extends StatefulWidget {
 
 class _CollectionPageState extends State<CollectionPage> {
   var _query = '';
+  var _byContainer = false;
   var _refreshing = false;
 
   Future<void> _run(CollectionData Function() change) async {
@@ -109,73 +116,114 @@ class _CollectionPageState extends State<CollectionPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        TextField(
-          decoration: const InputDecoration(
-            labelText: 'Search by name, code or tag',
-          ),
+        CupertinoSlidingSegmentedControl<bool>(
+          groupValue: _byContainer,
+          children: const {false: Text('Cards'), true: Text('Containers')},
+          onValueChanged: (value) => setState(() => _byContainer = value!),
+        ),
+        const SizedBox(height: 12),
+        CupertinoSearchTextField(
+          placeholder: _byContainer
+              ? 'Folder or box name'
+              : 'Name, code or tag',
+          style: Theme.of(context).textTheme.bodyLarge,
           onChanged: (value) => setState(() => _query = value),
         ),
         const SizedBox(height: 8),
-        ListTile(
-          title: Text(
-            'Total market ${priceText(total, widget.arsPerUsd)}',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: Theme.of(context).colorScheme.primary,
+        if (_byContainer) ..._containers(data, wanted),
+        if (!_byContainer) ...[
+          ListTile(
+            title: Text(
+              'Total market ${priceText(total, widget.arsPerUsd)}',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            trailing: IconButton(
+              tooltip: 'Update prices',
+              icon: const Icon(CupertinoIcons.refresh),
+              onPressed: _refreshing || data.cards.isEmpty
+                  ? null
+                  : _refreshPrices,
             ),
           ),
-          trailing: IconButton(
-            tooltip: 'Update prices',
-            icon: const Icon(Icons.refresh),
-            onPressed: _refreshing || data.cards.isEmpty
-                ? null
-                : _refreshPrices,
-          ),
-        ),
-        if (_refreshing) const LinearProgressIndicator(),
-        if (shown.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(32),
-            child: Text(
-              data.entries.isEmpty
-                  ? 'No cards yet. Scan one from the Add tab.'
-                  : 'No card matches your search.',
-              textAlign: TextAlign.center,
+          if (_refreshing) const LinearProgressIndicator(),
+          if (shown.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Text(
+                data.entries.isEmpty
+                    ? 'No cards yet. Scan one from the Add tab.'
+                    : 'No card matches your search.',
+                textAlign: TextAlign.center,
+              ),
             ),
-          ),
-        for (final (entry, stored) in shown)
-          CardRow(
-            imageUrl: stored.imageUrl,
-            title: '${entry.count} x ${stored.label}',
-            highlight: describePlace(data, entry.containerId, entry.slot),
-            details:
-                '${stored.card.code}\n'
-                'Market ${priceText(stored.marketUsd, widget.arsPerUsd)}\n'
-                'Median ${priceText(stored.medianUsd, widget.arsPerUsd)}'
-                '${_tagLine(data.tags[entry.cardId])}',
-            trailing: PopupMenuButton<String>(
-              onSelected: (action) => action == 'tags'
-                  ? _editTags(entry.cardId)
-                  : _run(
-                      () => action == 'sell'
-                          ? moveToSale(widget.data, entry.cardId, '')
-                          : removeCopy(widget.data, entry),
+          for (final (entry, stored) in shown)
+            CardRow(
+              imageUrl: stored.imageUrl,
+              title: '${entry.count} x ${stored.label}',
+              highlight: describePlace(data, entry.containerId, entry.slot),
+              details:
+                  '${stored.card.code}\n'
+                  'Market ${priceText(stored.marketUsd, widget.arsPerUsd)}\n'
+                  'Median ${priceText(stored.medianUsd, widget.arsPerUsd)}'
+                  '${_tagLine(data.tags[entry.cardId])}',
+              trailing: PopupMenuButton<String>(
+                onSelected: (action) => action == 'tags'
+                    ? _editTags(entry.cardId)
+                    : _run(
+                        () => action == 'sell'
+                            ? moveToSale(widget.data, entry.cardId, '')
+                            : removeCopy(widget.data, entry),
+                      ),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'tags', child: Text('Edit tags')),
+                  if (entry.containerId != data.saleContainerId)
+                    const PopupMenuItem(
+                      value: 'sell',
+                      child: Text('Move all copies to sale'),
                     ),
-              itemBuilder: (_) => [
-                const PopupMenuItem(value: 'tags', child: Text('Edit tags')),
-                if (entry.containerId != data.saleContainerId)
                   const PopupMenuItem(
-                    value: 'sell',
-                    child: Text('Move all copies to sale'),
+                    value: 'remove',
+                    child: Text('Remove one copy'),
                   ),
-                const PopupMenuItem(
-                  value: 'remove',
-                  child: Text('Remove one copy'),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+        ],
       ],
     );
+  }
+
+  List<Widget> _containers(CollectionData data, String wanted) {
+    final shown = [
+      for (final c in data.containers)
+        if (c.name.toLowerCase().contains(wanted)) c,
+    ];
+    return [
+      if (shown.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            data.containers.isEmpty
+                ? 'No folders or boxes yet. Create one in Setup.'
+                : 'No folder or box matches.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      for (final c in shown)
+        Card(
+          child: ListTile(
+            leading: CoverImage(c.coverUrl),
+            title: Text(c.name),
+            subtitle: Text(
+              '${data.entries.where((e) => e.containerId == c.id).fold(0, (sum, e) => sum + e.count)} cards',
+            ),
+            trailing: const Icon(CupertinoIcons.chevron_forward, size: 18),
+            onTap: () => showContents(context, data, c),
+          ),
+        ),
+    ];
   }
 }

@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app/library.dart';
+import '../data/collection_store.dart';
+import '../domain/container.dart';
+
 /// Card picture in the printed card's proportions.
 class CardArt extends StatelessWidget {
   const CardArt(this.url, {super.key, this.width = 72});
@@ -105,4 +109,37 @@ class CardRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Lists what a folder or box holds, in pocket order.
+void showContents(
+  BuildContext context,
+  CollectionData data,
+  StorageContainer container,
+) {
+  final held = data.entries.where((e) => e.containerId == container.id).toList()
+    ..sort((a, b) => (a.slot ?? 0).compareTo(b.slot ?? 0));
+  showDialog<void>(
+    context: context,
+    builder: (_) => AlertDialog(
+      title: Text(container.name),
+      content: SizedBox(
+        width: 320,
+        height: 360,
+        child: ListView(
+          children: [
+            if (held.isEmpty) const Text('Empty.'),
+            for (final e in held)
+              ListTile(
+                leading: CardArt(data.cards[e.cardId]?.imageUrl, width: 40),
+                title: Text(
+                  '${e.count} x ${data.cards[e.cardId]?.label ?? e.cardId}',
+                ),
+                subtitle: Text(describePlace(data, container.id, e.slot)),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
