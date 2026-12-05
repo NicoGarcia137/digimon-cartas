@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoIcons, CupertinoTabBar;
 import 'package:material_ui/material_ui.dart';
 
+import '../app/recommend.dart';
 import '../data/card_catalog.dart';
 import '../data/collection_store.dart';
 import 'add_page.dart';
@@ -9,6 +10,7 @@ import 'card_page.dart';
 import 'collection_page.dart';
 import 'cover_dialog.dart';
 import 'decks_page.dart';
+import 'recommend_page.dart';
 import 'setup_page.dart';
 import 'theme.dart';
 
@@ -30,6 +32,7 @@ typedef FilterCards = Future<List<CardMatch>> Function(
   Map<String, String> fields,
 );
 
+Future<List<MetaList>> _noLists() async => const [];
 Future<CardDetails?> _noDetails(String code) async => null;
 Future<List<CardMatch>> _noSetCards(int setId) async => const [];
 Future<List<CardMatch>> _noMatches(Map<String, String> fields) async =>
@@ -49,6 +52,7 @@ class DigimonApp extends StatefulWidget {
     required this.arsPerUsd,
     this.setCards = _noSetCards,
     this.cardDetails = _noDetails,
+    this.metaLists = _noLists,
     this.filterCards = _noMatches,
   });
 
@@ -58,6 +62,7 @@ class DigimonApp extends StatefulWidget {
   final ScanText scanText;
   final CoverSource coverSource;
   final SetCards setCards;
+  final MetaLists metaLists;
   final Future<CardDetails?> Function(String code) cardDetails;
   final FilterCards filterCards;
   final Future<double> Function() arsPerUsd;
@@ -167,6 +172,7 @@ class _DigimonAppState extends State<DigimonApp> {
             apply: _apply,
             lookup: _lookup,
             current: () => _data!,
+            metaLists: widget.metaLists,
             changes: _changes,
           ),
           SetupPage(

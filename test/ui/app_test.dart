@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:digimon_cartas/app/recommend.dart';
 import 'package:digimon_cartas/data/card_catalog.dart';
 import 'package:digimon_cartas/data/collection_store.dart';
 import 'package:digimon_cartas/domain/container.dart';
@@ -371,6 +372,36 @@ void main() {
     await tester.tap(find.text('Taiki Kudo').last);
     await tester.pumpAndSettle();
     expect(store.data.decks.single.side, {'1': 1});
+  });
+
+  testWidgets('suggests decks and lists what is missing', (tester) async {
+    await tester.pumpWidget(
+      DigimonApp(
+        store: MemoryStore(const CollectionData()),
+        findVersions: (_) async => const [],
+        searchCards: (_, _) async => const [],
+        coverSource: noCovers,
+        scanText: (_) async => null,
+        arsPerUsd: () async => 1000,
+        metaLists: () async => const [
+          MetaList(
+            archetype: 'Eosmon',
+            event: 'Locals',
+            cards: {'BT6-085': 50},
+            names: {'BT6-085': 'Eosmon card'},
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Decks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Suggest a deck'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('You have 0 of 50'), findsOneWidget);
+    await tester.tap(find.text('Eosmon'));
+    await tester.pumpAndSettle();
+    expect(find.text('50 x Eosmon card'), findsOneWidget);
   });
 
   testWidgets('a new box can be created in Setup', (tester) async {

@@ -6,6 +6,7 @@ import '../app/library.dart';
 import '../data/collection_store.dart';
 import 'app.dart';
 import 'card_page.dart';
+import 'recommend_page.dart';
 import 'tilt_card.dart';
 import 'widgets.dart';
 
@@ -40,7 +41,10 @@ class DecksPage extends StatelessWidget {
     required this.lookup,
     required this.current,
     required this.changes,
+    required this.metaLists,
   });
+
+  final MetaLists metaLists;
 
   final CollectionData data;
   final Apply apply;
@@ -84,6 +88,18 @@ class DecksPage extends StatelessWidget {
         onPressed: () => _create(context),
         icon: const Icon(CupertinoIcons.add),
         label: const Text('New deck'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                RecommendPage(data: data, lists: metaLists, lookup: lookup),
+          ),
+        ),
+        icon: const Icon(CupertinoIcons.lightbulb),
+        label: const Text('Suggest a deck'),
       ),
       const SizedBox(height: 12),
       if (data.decks.isEmpty)
