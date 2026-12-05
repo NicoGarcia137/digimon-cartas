@@ -22,6 +22,7 @@ void main() {
   late Directory cache;
   late List<String> requests;
   var online = true;
+  var reprintSets = <String>[];
   var now = DateTime.utc(2026, 12, 5);
 
   final pages = <String, String>{
@@ -75,6 +76,7 @@ void main() {
               'id': 'BT10-008',
               'digi_type': 'General',
               'digi_type2': 'Xros Heart',
+              'set_name': reprintSets,
             },
           ]);
         }
@@ -95,6 +97,7 @@ void main() {
     cache = Directory.systemTemp.createTempSync('catalog');
     requests = [];
     online = true;
+    reprintSets = [];
     now = DateTime.now();
   });
   tearDown(() => cache.deleteSync(recursive: true));
@@ -193,6 +196,28 @@ void main() {
     expect(sets.single.name, 'Romance Dawn');
     final covers = await catalog().covers(Game.onePiece, sets.single.id);
     expect(covers.map((c) => c.imageUrl), ['https://img/301.jpg']);
+  });
+
+  test('includes reprints from other sets and names each set', () async {
+    pages['/tcgplayer/63/groups'] = results([
+      {'groupId': 1, 'abbreviation': 'BT-10', 'name': 'Xros Encounter'},
+      {'groupId': 6, 'abbreviation': 'AD-01', 'name': 'Advanced Booster'},
+      {'groupId': 7, 'abbreviation': 'PD-01', 'name': 'Premium Deck Set'},
+    ]);
+    pages['/tcgplayer/63/6/products'] = results([
+      product(600, 'Shoutmon (Reprint)', 'BT10-008'),
+    ]);
+    pages['/tcgplayer/63/7/products'] = results([
+      product(700, 'Shoutmon', 'BT10-008'),
+    ]);
+    reprintSets = ['AD-01: ADVANCED BOOSTER', 'Premium Deck Set'];
+    final versions = await catalog().versions('BT10-008');
+    expect(versions.map((v) => (v.id, v.setName)), [
+      ('100', 'Xros Encounter'),
+      ('101', 'Xros Encounter'),
+      ('600', 'Advanced Booster'),
+      ('700', 'Premium Deck Set'),
+    ]);
   });
 
   test('reads the blue dollar sell rate', () async {

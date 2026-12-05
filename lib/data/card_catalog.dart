@@ -20,6 +20,7 @@ class CardVersion {
     required this.label,
     this.imageUrl,
     this.prices = const [],
+    this.setName = '',
   });
 
   final String id;
@@ -29,6 +30,7 @@ class CardVersion {
   final String label;
   final String? imageUrl;
   final List<Price> prices;
+  final String setName;
 }
 
 enum SearchBy { name, trait }
@@ -105,21 +107,32 @@ class CardCatalog {
 
   Future<List<CardVersion>> versions(String code) async {
     final wanted = code.trim().toUpperCase();
+    final groups = await _results('$_base/groups', 'groups');
+    final searched = <int>{};
     final found = <CardVersion>[];
-    for (final group in await _results('$_base/groups', 'groups')) {
-      if (!_holds(group['abbreviation'] as String? ?? '', wanted)) continue;
-      final id = group['groupId'] as int;
-      final products = await _results('$_base/$id/products', 'products-$id');
-      final matches = [
-        for (final p in products)
-          if (_data(p)['Number']?.split(' ').first.toUpperCase() == wanted) p,
-      ];
-      if (matches.isEmpty) continue;
-      final prices = await _results('$_base/$id/prices', 'prices-$id');
-      found.addAll([for (final p in matches) _version(wanted, p, prices)]);
+
+    Future<void> search(bool Function(Map<String, dynamic> group) pick) async {
+      for (final group in groups.where(pick)) {
+        final id = group['groupId'] as int;
+        if (!searched.add(id)) continue;
+        final products = await _results('$_base/$id/products', 'products-$id');
+        final matches = [
+          for (final p in products)
+            if (_data(p)['Number']?.split(' ').first.toUpperCase() == wanted) p,
+        ];
+        if (matches.isEmpty) continue;
+        final prices = await _results('$_base/$id/prices', 'prices-$id');
+        final setName = group['name'] as String? ?? '';
+        found.addAll([
+          for (final p in matches) _version(wanted, p, prices, setName),
+        ]);
+      }
     }
-    if (found.isEmpty) return found;
-    final extra = await _traits(wanted);
+
+    await search((g) => _holds(g['abbreviation'] as String? ?? '', wanted));
+    final extra = await _cardData(wanted);
+    // Reprints live in sets named after something else, such as AD-01.
+    await search((g) => _listed(g, extra.sets));
     return [
       for (final v in found)
         CardVersion(
@@ -127,13 +140,28 @@ class CardCatalog {
           card: CardInfo(
             code: v.card.code,
             name: v.card.name,
-            traits: {...v.card.traits, ...extra}.toList(),
+            traits: {...v.card.traits, ...extra.traits}.toList(),
           ),
           label: v.label,
           imageUrl: v.imageUrl,
           prices: v.prices,
+          setName: v.setName,
         ),
     ];
+  }
+
+  /// Whether [group] is one of the [sets], or its pre-release.
+  bool _listed(Map<String, dynamic> group, Set<String> sets) {
+    String plain(String text) =>
+        text.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+    final abbreviation = plain(
+      (group['abbreviation'] as String? ?? '').split('_').first,
+    );
+    final name = plain(group['name'] as String? ?? '');
+    return sets.any((set) {
+      final id = plain(set.split(':').first);
+      return id.isNotEmpty && (id == abbreviation || id == name);
+    });
   }
 
   Future<List<CardSet>> sets(Game game) async => [
@@ -179,12 +207,18 @@ class CardCatalog {
     return byCode.values.toList();
   }
 
-  /// Extra traits for a code; empty when the service cannot be reached.
-  Future<Set<String>> _traits(String code) async {
+  /// Extra traits and the sets that print a code; empty when unreachable.
+  Future<({Set<String> traits, Set<String> sets})> _cardData(
+    String code,
+  ) async {
     try {
-      return {
+      final items = [
         for (final item in await _cards('card', code))
-          if (item['id'] == code)
+          if (item['id'] == code) item,
+      ];
+      return (
+        traits: {
+          for (final item in items)
             for (final key in [
               'digi_type',
               'digi_type2',
@@ -196,9 +230,15 @@ class CardCatalog {
             ])
               if (item[key] case final String trait when trait.isNotEmpty)
                 trait,
-      };
+        },
+        sets: {
+          for (final item in items)
+            for (final set in item['set_name'] as List? ?? const [])
+              set.toString(),
+        },
+      );
     } on Exception {
-      return const {};
+      return (traits: const <String>{}, sets: const <String>{});
     }
   }
 
@@ -241,6 +281,7 @@ class CardCatalog {
     String code,
     Map<String, dynamic> product,
     List<Map<String, dynamic>> prices,
+    String setName,
   ) {
     final data = _data(product);
     final label = product['name'] as String;
@@ -259,6 +300,7 @@ class CardCatalog {
       ),
       label: label,
       imageUrl: product['imageUrl'] as String?,
+      setName: setName,
       prices: [
         for (final price in prices)
           if (price['productId'] == product['productId'])

@@ -220,6 +220,7 @@ class _AddPageState extends State<AddPage> {
         CardRow(
           imageUrl: version.imageUrl,
           title: version.label,
+          highlight: version.setName.isEmpty ? null : version.setName,
           details:
               'Market ${priceText(version.prices.firstOrNull?.market, widget.arsPerUsd)}\n'
               'Median ${priceText(version.prices.firstOrNull?.median, widget.arsPerUsd)}',

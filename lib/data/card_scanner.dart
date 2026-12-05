@@ -64,7 +64,8 @@ class _ScannerPageState extends State<_ScannerPage>
       );
       final camera = CameraController(
         back,
-        ResolutionPreset.high,
+        // The code is tiny: 720p cannot resolve it.
+        ResolutionPreset.veryHigh,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.nv21,
       );
@@ -73,6 +74,9 @@ class _ScannerPageState extends State<_ScannerPage>
         await camera.dispose();
         return;
       }
+      // Zoom lets the phone stay far enough to focus.
+      final maxZoom = await camera.getMaxZoomLevel();
+      await camera.setZoomLevel(maxZoom < 2 ? maxZoom : 2);
       await camera.startImageStream(
         (frame) => _read(frame, back.sensorOrientation),
       );
@@ -86,6 +90,14 @@ class _ScannerPageState extends State<_ScannerPage>
           () => _error = 'Could not open the camera. Check its permission.',
         );
       }
+    }
+  }
+
+  Future<void> _focus(Offset point) async {
+    try {
+      await _camera?.setFocusPoint(point);
+    } on CameraException {
+      // Not every camera can focus on a point.
     }
   }
 
@@ -124,12 +136,34 @@ class _ScannerPageState extends State<_ScannerPage>
     final camera = _camera;
     return Scaffold(
       appBar: AppBar(title: const Text('Point at the card code')),
+      bottomNavigationBar: const SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Text(
+            'Fill the screen with the card name and its code. Tap to focus.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
       body: Center(
         child: _error != null
             ? Text(_error!)
             : camera == null
             ? const CircularProgressIndicator()
-            : CameraPreview(camera),
+            : CameraPreview(
+                camera,
+                child: LayoutBuilder(
+                  builder: (_, size) => GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: (tap) => _focus(
+                      Offset(
+                        tap.localPosition.dx / size.maxWidth,
+                        tap.localPosition.dy / size.maxHeight,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
   }
