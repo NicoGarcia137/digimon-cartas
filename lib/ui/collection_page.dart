@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/library.dart';
 import '../data/collection_store.dart';
 import 'app.dart';
+import 'widgets.dart';
 
 class CollectionPage extends StatefulWidget {
   const CollectionPage({
@@ -114,8 +115,15 @@ class _CollectionPageState extends State<CollectionPage> {
           ),
           onChanged: (value) => setState(() => _query = value),
         ),
+        const SizedBox(height: 8),
         ListTile(
-          title: Text('Total market ${priceText(total, widget.arsPerUsd)}'),
+          title: Text(
+            'Total market ${priceText(total, widget.arsPerUsd)}',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
           trailing: IconButton(
             tooltip: 'Update prices',
             icon: const Icon(Icons.refresh),
@@ -125,16 +133,26 @@ class _CollectionPageState extends State<CollectionPage> {
           ),
         ),
         if (_refreshing) const LinearProgressIndicator(),
-        for (final (entry, stored) in shown)
-          ListTile(
-            title: Text('${entry.count} x ${stored.label}'),
-            subtitle: Text(
-              '${stored.card.code} - '
-              '${describePlace(data, entry.containerId, entry.slot)}\n'
-              'Market ${priceText(stored.marketUsd, widget.arsPerUsd)}\n'
-              'Median ${priceText(stored.medianUsd, widget.arsPerUsd)}'
-              '${_tagLine(data.tags[entry.cardId])}',
+        if (shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(
+              data.entries.isEmpty
+                  ? 'No cards yet. Scan one from the Add tab.'
+                  : 'No card matches your search.',
+              textAlign: TextAlign.center,
             ),
+          ),
+        for (final (entry, stored) in shown)
+          CardRow(
+            imageUrl: stored.imageUrl,
+            title: '${entry.count} x ${stored.label}',
+            highlight: describePlace(data, entry.containerId, entry.slot),
+            details:
+                '${stored.card.code}\n'
+                'Market ${priceText(stored.marketUsd, widget.arsPerUsd)}\n'
+                'Median ${priceText(stored.medianUsd, widget.arsPerUsd)}'
+                '${_tagLine(data.tags[entry.cardId])}',
             trailing: PopupMenuButton<String>(
               onSelected: (action) => action == 'tags'
                   ? _editTags(entry.cardId)

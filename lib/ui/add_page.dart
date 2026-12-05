@@ -8,6 +8,7 @@ import '../domain/container.dart';
 import '../domain/sale.dart';
 import 'app.dart';
 import 'setup_page.dart';
+import 'widgets.dart';
 
 class AddPage extends StatefulWidget {
   const AddPage({
@@ -180,7 +181,7 @@ class _AddPageState extends State<AddPage> {
         controller: _code,
         decoration: InputDecoration(
           labelText: switch (_by) {
-            null => 'Card code (for example BT10-008)',
+            null => 'Card code, like BT10-087',
             SearchBy.name => 'Card name',
             SearchBy.trait => 'Archetype (for example Xros Heart)',
           },
@@ -195,6 +196,7 @@ class _AddPageState extends State<AddPage> {
       if (_busy) const LinearProgressIndicator(),
       if (_message != null)
         Card(
+          color: Theme.of(context).colorScheme.secondaryContainer,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
@@ -215,20 +217,12 @@ class _AddPageState extends State<AddPage> {
           onTap: _busy ? null : () => _load(() => _showVersions(match.code)),
         ),
       for (final version in _versions)
-        ListTile(
-          leading: version.imageUrl == null
-              ? const Icon(Icons.image_not_supported)
-              : Image.network(
-                  version.imageUrl!,
-                  width: 48,
-                  errorBuilder: (_, _, _) =>
-                      const Icon(Icons.image_not_supported),
-                ),
-          title: Text(version.label),
-          subtitle: Text(
-            'Market ${priceText(version.prices.firstOrNull?.market, widget.arsPerUsd)}\n'
-            'Median ${priceText(version.prices.firstOrNull?.median, widget.arsPerUsd)}',
-          ),
+        CardRow(
+          imageUrl: version.imageUrl,
+          title: version.label,
+          details:
+              'Market ${priceText(version.prices.firstOrNull?.market, widget.arsPerUsd)}\n'
+              'Median ${priceText(version.prices.firstOrNull?.median, widget.arsPerUsd)}',
           onTap: () => _add(version),
         ),
     ],

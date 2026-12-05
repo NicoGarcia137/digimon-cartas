@@ -6,6 +6,7 @@ import 'add_page.dart';
 import 'collection_page.dart';
 import 'cover_dialog.dart';
 import 'setup_page.dart';
+import 'theme.dart';
 
 typedef FindVersions = Future<List<CardVersion>> Function(String code);
 
@@ -76,13 +77,8 @@ class _DigimonAppState extends State<DigimonApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Digimon Cards',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepOrange),
-    ),
-    home: _home(),
-  );
+  Widget build(BuildContext context) =>
+      MaterialApp(title: 'Digimon Cards', theme: appTheme(), home: _home());
 
   Widget _home() {
     final data = _data;

@@ -117,6 +117,15 @@ class SetupPage extends StatelessWidget {
     ),
   );
 
+  /// Share of used pockets in a folder, or of card places in a box.
+  double _fill(StorageContainer c) {
+    final held = data.entries.where((e) => e.containerId == c.id);
+    final used = c.pocketsPerPage == null
+        ? held.fold(0, (sum, e) => sum + e.count)
+        : held.length;
+    return used / c.capacity;
+  }
+
   String _containerName(String id) =>
       data.containers.where((c) => c.id == id).firstOrNull?.name ?? '?';
 
@@ -126,25 +135,44 @@ class SetupPage extends StatelessWidget {
     children: [
       Text('Folders and boxes', style: Theme.of(context).textTheme.titleLarge),
       for (final c in data.containers)
-        ListTile(
-          leading: CoverImage(c.coverUrl),
-          onTap: () => _showContents(context, c),
-          trailing: IconButton(
-            tooltip: 'Box picture',
-            icon: const Icon(Icons.image),
-            onPressed: () => _pickCover(context, c),
-          ),
-          title: Text(c.name),
-          subtitle: Text(
-            c.pocketsPerPage == null
-                ? 'Box, ${c.capacity} cards'
-                : 'Folder, ${c.capacity} cards, ${c.pocketsPerPage} per page',
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+            leading: CoverImage(c.coverUrl),
+            onTap: () => _showContents(context, c),
+            trailing: IconButton(
+              tooltip: 'Box picture',
+              icon: const Icon(Icons.image),
+              onPressed: () => _pickCover(context, c),
+            ),
+            title: Text(
+              c.name,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  c.pocketsPerPage == null
+                      ? 'Box, ${c.capacity} cards'
+                      : 'Folder, ${c.capacity} cards, ${c.pocketsPerPage} per page',
+                ),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  value: _fill(c),
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(3),
+                  semanticsLabel: '${c.name} used space',
+                ),
+              ],
+            ),
           ),
         ),
       OutlinedButton(
         onPressed: () => _addContainer(context),
         child: const Text('Add folder or box'),
       ),
+      const SizedBox(height: 16),
       _picker(
         context,
         'Cards without a rule go to',
@@ -161,8 +189,8 @@ class SetupPage extends StatelessWidget {
         initialValue: data.saleThresholdUsd?.toString(),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: const InputDecoration(
-          labelText: 'Suggest selling from US\$ (empty: never)',
-          helperText: 'Press done to save',
+          labelText: 'Suggest selling from US\$',
+          helperText: 'Empty: never. Press done to save.',
         ),
         onFieldSubmitted: (text) {
           final value = double.tryParse(text.trim().replaceAll(',', '.'));
