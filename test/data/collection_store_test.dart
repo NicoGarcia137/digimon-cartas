@@ -42,6 +42,14 @@ void main() {
           ),
         ],
         overrides: {'BT10-008': 'p'},
+        decks: [
+          Deck(
+            id: 'd',
+            name: 'Xros',
+            cards: {'BT1-010': 4},
+            coverCardId: 'BT1-010',
+          ),
+        ],
         tags: {
           'BT1-010': ['trade', 'deck'],
         },
@@ -86,6 +94,8 @@ void main() {
     expect(data.rules.single.containerId, 'x');
     expect(data.overrides, {'BT10-008': 'p'});
     expect(data.tags['BT1-010'], ['trade', 'deck']);
+    expect(data.decks.single.cards, {'BT1-010': 4});
+    expect(data.decks.single.coverCardId, 'BT1-010');
     expect(data.containers.last.coverUrl, 'u');
     expect(data.fallbackContainerId, 'x');
     expect(data.saleContainerId, 'p');

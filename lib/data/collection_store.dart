@@ -45,6 +45,25 @@ class StoredCard {
   final String setName;
 }
 
+/// A deck built from owned copies.
+class Deck {
+  const Deck({
+    required this.id,
+    required this.name,
+    this.cards = const {},
+    this.coverCardId,
+  });
+
+  final String id;
+  final String name;
+
+  /// Copies per card version id.
+  final Map<String, int> cards;
+
+  /// The card version shown as the deck's face.
+  final String? coverCardId;
+}
+
 /// Everything the user owns and has configured.
 class CollectionData {
   const CollectionData({
@@ -55,6 +74,7 @@ class CollectionData {
     this.entries = const [],
     this.cards = const {},
     this.tags = const {},
+    this.decks = const [],
     this.fallbackContainerId,
     this.saleContainerId,
     this.saleThresholdUsd,
@@ -74,6 +94,8 @@ class CollectionData {
   /// Keyed by card version id.
   final Map<String, StoredCard> cards;
 
+  final List<Deck> decks;
+
   /// The user's own labels, keyed by card version id.
   final Map<String, List<String>> tags;
 
@@ -90,6 +112,7 @@ class CollectionData {
     List<Entry>? entries,
     Map<String, StoredCard>? cards,
     Map<String, List<String>>? tags,
+    List<Deck>? decks,
     String? fallbackContainerId,
     String? saleContainerId,
     double? Function()? saleThresholdUsd,
@@ -101,6 +124,7 @@ class CollectionData {
     entries: entries ?? this.entries,
     cards: cards ?? this.cards,
     tags: tags ?? this.tags,
+    decks: decks ?? this.decks,
     fallbackContainerId: fallbackContainerId ?? this.fallbackContainerId,
     saleContainerId: saleContainerId ?? this.saleContainerId,
     saleThresholdUsd: saleThresholdUsd == null
@@ -154,6 +178,15 @@ class CollectionStore {
     ],
     'overrides': data.overrides,
     'tags': data.tags,
+    'decks': [
+      for (final d in data.decks)
+        {
+          'id': d.id,
+          'name': d.name,
+          'cards': d.cards,
+          'coverCardId': d.coverCardId,
+        },
+    ],
     'fallbackContainerId': data.fallbackContainerId,
     'saleContainerId': data.saleContainerId,
     'saleThresholdUsd': data.saleThresholdUsd,
@@ -213,6 +246,15 @@ class CollectionStore {
         ),
     ],
     overrides: Map<String, String>.from(json['overrides'] as Map),
+    decks: [
+      for (final d in json['decks'] as List? ?? const [])
+        Deck(
+          id: d['id'] as String,
+          name: d['name'] as String,
+          cards: Map<String, int>.from(d['cards'] as Map),
+          coverCardId: d['coverCardId'] as String?,
+        ),
+    ],
     tags: {
       for (final MapEntry(:key, :value)
           in (json['tags'] as Map<String, dynamic>? ?? const {}).entries)

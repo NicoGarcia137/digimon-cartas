@@ -8,6 +8,7 @@ import 'add_page.dart';
 import 'card_page.dart';
 import 'collection_page.dart';
 import 'cover_dialog.dart';
+import 'decks_page.dart';
 import 'setup_page.dart';
 import 'theme.dart';
 
@@ -71,6 +72,15 @@ class _DigimonAppState extends State<DigimonApp> {
   double? _rate;
   var _tab = 0;
 
+  /// Tells pages pushed over the tabs that the data changed.
+  final _changes = ValueNotifier(0);
+
+  @override
+  void dispose() {
+    _changes.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -96,6 +106,7 @@ class _DigimonAppState extends State<DigimonApp> {
   Future<void> _apply(CollectionData data) async {
     await widget.store.save(data);
     setState(() => _data = data);
+    _changes.value++;
   }
 
   @override
@@ -127,7 +138,7 @@ class _DigimonAppState extends State<DigimonApp> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text(const ['Add card', 'Collection', 'Setup'][_tab]),
+        title: Text(const ['Add card', 'Collection', 'Decks', 'Setup'][_tab]),
       ),
       body: IndexedStack(
         index: _tab,
@@ -151,6 +162,13 @@ class _DigimonAppState extends State<DigimonApp> {
             findVersions: widget.findVersions,
             arsPerUsd: _rate,
           ),
+          DecksPage(
+            data: data,
+            apply: _apply,
+            lookup: _lookup,
+            current: () => _data!,
+            changes: _changes,
+          ),
           SetupPage(
             lookup: _lookup,
             data: data,
@@ -172,6 +190,11 @@ class _DigimonAppState extends State<DigimonApp> {
             icon: Icon(CupertinoIcons.square_stack),
             activeIcon: Icon(CupertinoIcons.square_stack_fill),
             label: 'Collection',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.rectangle_stack),
+            activeIcon: Icon(CupertinoIcons.rectangle_stack_fill),
+            label: 'Decks',
           ),
           BottomNavigationBarItem(
             icon: Icon(CupertinoIcons.gear),

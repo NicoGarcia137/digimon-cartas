@@ -4,6 +4,7 @@ import '../domain/container.dart';
 import '../domain/folder.dart';
 import '../domain/routing.dart';
 import '../domain/sale.dart';
+import 'decks.dart';
 
 /// A request that cannot be done, with a message for the user.
 class LibraryError implements Exception {
@@ -180,14 +181,17 @@ Entry _withCount(Entry e, int count) => Entry(
   count: count,
 );
 
-CollectionData removeCopy(CollectionData data, Entry entry) => data.copyWith(
-  entries: [
-    for (final e in data.entries)
-      if (!identical(e, entry))
-        e
-      else if (e.count > 1)
-        _withCount(e, e.count - 1),
-  ],
+CollectionData removeCopy(CollectionData data, Entry entry) => trimDecks(
+  data.copyWith(
+    entries: [
+      for (final e in data.entries)
+        if (!identical(e, entry))
+          e
+        else if (e.count > 1)
+          _withCount(e, e.count - 1),
+    ],
+  ),
+  entry.cardId,
 );
 
 /// Moves every copy of a card version to the sale folder.

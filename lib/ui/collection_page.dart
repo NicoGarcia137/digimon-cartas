@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
         CupertinoSlidingSegmentedControl;
 import 'package:material_ui/material_ui.dart';
 
+import '../app/decks.dart';
 import '../app/library.dart';
 import '../data/collection_store.dart';
 import 'app.dart';
@@ -79,6 +80,9 @@ class _CollectionPageState extends State<CollectionPage> {
 
   String _tagLine(List<String>? tags) =>
       tags == null ? '' : '\nTags: ${tags.join(', ')}';
+
+  String _deckLine(List<String> decks) =>
+      decks.isEmpty ? '' : '\nDecks: ${decks.join(', ')}';
 
   Future<void> _refreshPrices() async {
     final messenger = ScaffoldMessenger.of(context);
@@ -178,7 +182,8 @@ class _CollectionPageState extends State<CollectionPage> {
                   '${stored.card.code}\n'
                   'Market ${priceText(stored.marketUsd, widget.arsPerUsd)}\n'
                   'Median ${priceText(stored.medianUsd, widget.arsPerUsd)}'
-                  '${_tagLine(data.tags[entry.cardId])}',
+                  '${_tagLine(data.tags[entry.cardId])}'
+                  '${_deckLine(decksUsing(data, entry.cardId))}',
               trailing: PopupMenuButton<String>(
                 onSelected: (action) => action == 'tags'
                     ? _editTags(entry.cardId)

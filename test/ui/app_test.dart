@@ -315,6 +315,56 @@ void main() {
     expect(find.text('Xros Heart'), findsWidgets);
   });
 
+  testWidgets('builds a deck from owned cards and picks its cover', (
+    tester,
+  ) async {
+    final store = MemoryStore(
+      const CollectionData(
+        containers: [StorageContainer.box(id: 'x', name: 'Xros Heart')],
+        entries: [Entry(cardId: '1', containerId: 'x', count: 2, group: '')],
+        cards: {
+          '1': StoredCard(
+            card: CardInfo(code: 'BT10-087', name: 'Taiki Kudo'),
+            label: 'Taiki Kudo',
+          ),
+        },
+      ),
+    );
+    await tester.pumpWidget(
+      DigimonApp(
+        store: store,
+        findVersions: (_) async => const [],
+        searchCards: (_, _) async => const [],
+        coverSource: noCovers,
+        scanText: (_) async => null,
+        arsPerUsd: () async => 1000,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Decks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New deck'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'Xros deck');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xros deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add card'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Taiki Kudo'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 x Taiki Kudo'), findsOneWidget);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use as cover'));
+    await tester.pumpAndSettle();
+    expect(store.data.decks.single.cards, {'1': 1});
+    expect(store.data.decks.single.coverCardId, '1');
+  });
+
   testWidgets('a new box can be created in Setup', (tester) async {
     final store = MemoryStore(const CollectionData());
     await tester.pumpWidget(
