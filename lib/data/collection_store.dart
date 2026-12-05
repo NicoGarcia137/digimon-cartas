@@ -33,6 +33,7 @@ class StoredCard {
     this.marketUsd,
     this.medianUsd,
     this.setName = '',
+    this.type = '',
   });
 
   final CardInfo card;
@@ -43,6 +44,9 @@ class StoredCard {
 
   /// Expansion this version was printed in.
   final String setName;
+
+  /// Printed card type, such as Digimon or Digi-Egg.
+  final String type;
 }
 
 /// A deck built from owned copies.
@@ -52,13 +56,17 @@ class Deck {
     required this.name,
     this.cards = const {},
     this.coverCardId,
+    this.side = const {},
   });
 
   final String id;
   final String name;
 
-  /// Copies per card version id.
+  /// Copies per card version id, Digi-Eggs included.
   final Map<String, int> cards;
+
+  /// Extra copies kept apart from the deck.
+  final Map<String, int> side;
 
   /// The card version shown as the deck's face.
   final String? coverCardId;
@@ -185,6 +193,7 @@ class CollectionStore {
           'name': d.name,
           'cards': d.cards,
           'coverCardId': d.coverCardId,
+          'side': d.side,
         },
     ],
     'fallbackContainerId': data.fallbackContainerId,
@@ -201,6 +210,7 @@ class CollectionStore {
           'marketUsd': value.marketUsd,
           'medianUsd': value.medianUsd,
           'setName': value.setName,
+          'type': value.type,
         },
     },
     'saleDecisions': {
@@ -253,6 +263,7 @@ class CollectionStore {
           name: d['name'] as String,
           cards: Map<String, int>.from(d['cards'] as Map),
           coverCardId: d['coverCardId'] as String?,
+          side: Map<String, int>.from(d['side'] as Map? ?? const {}),
         ),
     ],
     tags: {
@@ -277,6 +288,7 @@ class CollectionStore {
           marketUsd: (value['marketUsd'] as num?)?.toDouble(),
           medianUsd: (value['medianUsd'] as num?)?.toDouble(),
           setName: value['setName'] as String? ?? '',
+          type: value['type'] as String? ?? '',
         ),
     },
     saleDecisions: {

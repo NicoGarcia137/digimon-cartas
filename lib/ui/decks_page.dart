@@ -27,7 +27,10 @@ Future<void> _save(
 String? _coverUrl(CollectionData data, Deck deck) =>
     data.cards[deck.coverCardId ?? deck.cards.keys.firstOrNull]?.imageUrl;
 
-int _size(Deck deck) => deck.cards.values.fold(0, (sum, n) => sum + n);
+String _summary(CollectionData data, Deck deck) =>
+    '${mainCount(data, deck)}/$mainDeckSize cards\n'
+    'Digi-Egg ${eggCount(data, deck)}/$eggDeckSize\n'
+    'Side ${deck.side.values.fold(0, (sum, n) => sum + n)}';
 
 class DecksPage extends StatelessWidget {
   const DecksPage({
@@ -95,7 +98,7 @@ class DecksPage extends StatelessWidget {
         CardRow(
           imageUrl: _coverUrl(data, deck),
           title: deck.name,
-          details: '${_size(deck)} cards',
+          details: _summary(data, deck),
           trailing: const Icon(CupertinoIcons.chevron_forward, size: 18),
           onTap: () => Navigator.push(
             context,
@@ -131,7 +134,7 @@ class DeckPage extends StatelessWidget {
   final Apply apply;
   final CardLookup lookup;
 
-  Future<void> _addCard(BuildContext context) async {
+  Future<void> _addCard(BuildContext context, {bool side = false}) async {
     final owned = {for (final e in data.entries) e.cardId};
     final free = [
       for (final id in owned)
@@ -140,7 +143,7 @@ class DeckPage extends StatelessWidget {
     final picked = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Add from your collection'),
+        title: Text(side ? 'Add to side deck' : 'Add from your collection'),
         content: SizedBox(
           width: 320,
           height: 360,
@@ -167,7 +170,13 @@ class DeckPage extends StatelessWidget {
     await _save(
       context,
       apply,
-      () => setDeckCount(data, deckId, picked, (deck.cards[picked] ?? 0) + 1),
+      () => setDeckCount(
+        data,
+        deckId,
+        picked,
+        ((side ? deck.side : deck.cards)[picked] ?? 0) + 1,
+        side: side,
+      ),
     );
   }
 
@@ -175,6 +184,47 @@ class DeckPage extends StatelessWidget {
       .where((e) => e.cardId == cardId)
       .map((e) => describePlace(data, e.containerId, e.slot))
       .join('; ');
+
+  Widget _row(
+    BuildContext context,
+    String id,
+    int count, {
+    bool side = false,
+  }) => CardRow(
+    imageUrl: data.cards[id]?.imageUrl,
+    title: '$count x ${data.cards[id]?.label ?? id}',
+    highlight: _places(id),
+    details: data.cards[id]?.card.code ?? '',
+    onTap: () => openCard(
+      context,
+      code: data.cards[id]!.card.code,
+      versionId: id,
+      lookup: lookup,
+      data: data,
+    ),
+    trailing: PopupMenuButton<String>(
+      onSelected: (action) => _save(
+        context,
+        apply,
+        () => switch (action) {
+          'cover' => setCover(data, deckId, id),
+          'more' => setDeckCount(data, deckId, id, count + 1, side: side),
+          _ => setDeckCount(data, deckId, id, count - 1, side: side),
+        },
+      ),
+      itemBuilder: (_) => [
+        if (!side)
+          const PopupMenuItem(value: 'cover', child: Text('Use as cover')),
+        const PopupMenuItem(value: 'more', child: Text('Add a copy')),
+        const PopupMenuItem(value: 'less', child: Text('Take one out')),
+      ],
+    ),
+  );
+
+  Widget _heading(BuildContext context, String text) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 4),
+    child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -218,43 +268,32 @@ class DeckPage extends StatelessWidget {
         children: [
           Center(child: TiltCard(_coverUrl(data, deck))),
           const SizedBox(height: 16),
-          Text('${_size(deck)} cards', textAlign: TextAlign.center),
+          Text(_summary(data, deck), textAlign: TextAlign.center),
+          for (final warning in copyWarnings(data, deck))
+            Text(
+              warning,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: () => _addCard(context),
             icon: const Icon(CupertinoIcons.add),
             label: const Text('Add card'),
           ),
-          for (final MapEntry(key: id, value: count) in deck.cards.entries)
-            CardRow(
-              imageUrl: data.cards[id]?.imageUrl,
-              title: '$count x ${data.cards[id]?.label ?? id}',
-              highlight: _places(id),
-              details: data.cards[id]?.card.code ?? '',
-              onTap: () => openCard(
-                context,
-                code: data.cards[id]!.card.code,
-                versionId: id,
-                lookup: lookup,
-                data: data,
-              ),
-              trailing: PopupMenuButton<String>(
-                onSelected: (action) => _save(
-                  context,
-                  apply,
-                  () => switch (action) {
-                    'cover' => setCover(data, deckId, id),
-                    'more' => setDeckCount(data, deckId, id, count + 1),
-                    _ => setDeckCount(data, deckId, id, count - 1),
-                  },
-                ),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'cover', child: Text('Use as cover')),
-                  PopupMenuItem(value: 'more', child: Text('Add a copy')),
-                  PopupMenuItem(value: 'less', child: Text('Take one out')),
-                ],
-              ),
-            ),
+          for (final egg in [false, true])
+            if (deck.cards.keys.any((id) => isEgg(data, id) == egg)) ...[
+              _heading(context, egg ? 'Digi-Egg deck' : 'Main deck'),
+              for (final MapEntry(key: id, value: count) in deck.cards.entries)
+                if (isEgg(data, id) == egg) _row(context, id, count),
+            ],
+          _heading(context, 'Side deck'),
+          for (final MapEntry(key: id, value: count) in deck.side.entries)
+            _row(context, id, count, side: true),
+          OutlinedButton(
+            onPressed: () => _addCard(context, side: true),
+            child: const Text('Add to side deck'),
+          ),
         ],
       ),
     );

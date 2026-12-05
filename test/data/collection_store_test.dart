@@ -48,6 +48,7 @@ void main() {
             name: 'Xros',
             cards: {'BT1-010': 4},
             coverCardId: 'BT1-010',
+            side: {'BT1-010': 1},
           ),
         ],
         tags: {
@@ -96,6 +97,7 @@ void main() {
     expect(data.tags['BT1-010'], ['trade', 'deck']);
     expect(data.decks.single.cards, {'BT1-010': 4});
     expect(data.decks.single.coverCardId, 'BT1-010');
+    expect(data.decks.single.side, {'BT1-010': 1});
     expect(data.containers.last.coverUrl, 'u');
     expect(data.fallbackContainerId, 'x');
     expect(data.saleContainerId, 'p');

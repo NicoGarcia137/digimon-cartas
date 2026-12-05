@@ -21,6 +21,7 @@ class CardVersion {
     this.imageUrl,
     this.prices = const [],
     this.setName = '',
+    this.type = '',
   });
 
   final String id;
@@ -31,6 +32,7 @@ class CardVersion {
   final String? imageUrl;
   final List<Price> prices;
   final String setName;
+  final String type;
 }
 
 enum SearchBy { name, trait }
@@ -179,6 +181,7 @@ class CardCatalog {
           imageUrl: v.imageUrl,
           prices: v.prices,
           setName: v.setName,
+          type: v.type,
         ),
     ];
   }
@@ -424,6 +427,7 @@ class CardCatalog {
       label: label,
       imageUrl: product['imageUrl'] as String?,
       setName: setName,
+      type: data['CardType'] ?? '',
       prices: [
         for (final price in prices)
           if (price['productId'] == product['productId'])

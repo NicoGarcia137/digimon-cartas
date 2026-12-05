@@ -363,6 +363,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.data.decks.single.cards, {'1': 1});
     expect(store.data.decks.single.coverCardId, '1');
+
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to side deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Taiki Kudo').last);
+    await tester.pumpAndSettle();
+    expect(store.data.decks.single.side, {'1': 1});
   });
 
   testWidgets('a new box can be created in Setup', (tester) async {

@@ -52,6 +52,56 @@ void main() {
     expect(data.decks.single.cards, {'1': 2});
   });
 
+  test('limits the main deck to 50 and Digi-Eggs to 5, apart', () {
+    const data = CollectionData(
+      entries: [
+        Entry(cardId: 'm', containerId: 'x', count: 60, group: ''),
+        Entry(cardId: 'e', containerId: 'x', count: 9, group: ''),
+      ],
+      cards: {
+        'm': StoredCard(
+          card: CardInfo(code: 'BT1-010', name: 'Agumon'),
+          label: 'Agumon',
+          type: 'Digimon',
+        ),
+        'e': StoredCard(
+          card: CardInfo(code: 'BT1-001', name: 'Yokomon'),
+          label: 'Yokomon',
+          type: 'Digi-Egg',
+        ),
+      },
+    );
+    var deck = createDeck(data, 'A');
+    final id = deck.decks.single.id;
+    deck = setDeckCount(deck, id, 'm', 50);
+    expect(() => setDeckCount(deck, id, 'm', 51), throwsA(isA<LibraryError>()));
+    deck = setDeckCount(deck, id, 'e', 5);
+    expect(() => setDeckCount(deck, id, 'e', 6), throwsA(isA<LibraryError>()));
+    expect(mainCount(deck, deck.decks.single), 50);
+    expect(eggCount(deck, deck.decks.single), 5);
+    expect(copyWarnings(deck, deck.decks.single), [
+      'BT1-010: 50 copies (usual limit 4)',
+      'BT1-001: 5 copies (usual limit 4)',
+    ]);
+  });
+
+  test('the side deck uses owned copies but not the 50', () {
+    var data = createDeck(owned, 'A');
+    final id = data.decks.single.id;
+    data = setDeckCount(data, id, '1', 2);
+    data = setDeckCount(data, id, '1', 1, side: true);
+    expect(freeCopies(data, '1'), 0);
+    expect(mainCount(data, data.decks.single), 2);
+    expect(decksUsing(data, '1'), ['A (3)']);
+    expect(
+      () => setDeckCount(data, id, '1', 2, side: true),
+      throwsA(isA<LibraryError>()),
+    );
+    data = removeCopy(data, data.entries.first);
+    expect(data.decks.single.side, isEmpty);
+    expect(data.decks.single.cards, {'1': 2});
+  });
+
   test('deletes a deck and frees its copies', () {
     var data = createDeck(owned, 'A');
     data = setDeckCount(data, data.decks.single.id, '1', 3);

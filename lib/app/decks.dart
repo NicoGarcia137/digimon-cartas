@@ -25,78 +25,133 @@ CollectionData deleteDeck(CollectionData data, String deckId) => data.copyWith(
 
 int ownedCopies(CollectionData data, String cardId) => data.entries
     .where((e) => e.cardId == cardId)
-    .fold(0, (sum, e) => sum + e.count);
+    .fold<int>(0, (sum, e) => sum + e.count);
+
+const mainDeckSize = 50;
+const eggDeckSize = 5;
+const _usualCopies = 4;
+
+int _held(Deck deck, String cardId) =>
+    (deck.cards[cardId] ?? 0) + (deck.side[cardId] ?? 0);
+
+bool isEgg(CollectionData data, String cardId) =>
+    data.cards[cardId]?.type == 'Digi-Egg';
+
+int mainCount(CollectionData data, Deck deck) => deck.cards.entries
+    .where((e) => !isEgg(data, e.key))
+    .fold<int>(0, (sum, e) => sum + e.value);
+
+int eggCount(CollectionData data, Deck deck) => deck.cards.entries
+    .where((e) => isEgg(data, e.key))
+    .fold<int>(0, (sum, e) => sum + e.value);
+
+/// Card numbers repeated beyond the usual limit across deck and side.
+List<String> copyWarnings(CollectionData data, Deck deck) {
+  final byCode = <String, int>{};
+  for (final MapEntry<String, int>(:key, :value) in [
+    ...deck.cards.entries,
+    ...deck.side.entries,
+  ]) {
+    final code = data.cards[key]?.card.code ?? key;
+    byCode[code] = (byCode[code] ?? 0) + value;
+  }
+  return [
+    for (final MapEntry(:key, :value) in byCode.entries)
+      if (value > _usualCopies)
+        '$key: $value copies (usual limit $_usualCopies)',
+  ];
+}
 
 /// Owned copies that no deck is using.
 int freeCopies(CollectionData data, String cardId) =>
     ownedCopies(data, cardId) -
-    data.decks.fold(0, (sum, d) => sum + (d.cards[cardId] ?? 0));
+    data.decks.fold<int>(0, (sum, d) => sum + _held(d, cardId));
 
 /// Deck names holding a card, with how many copies each.
 List<String> decksUsing(CollectionData data, String cardId) => [
   for (final d in data.decks)
-    if (d.cards[cardId] case final count?) '${d.name} ($count)',
+    if (_held(d, cardId) > 0) '${d.name} (${_held(d, cardId)})',
 ];
 
+/// Sets how many copies a deck, or its [side], holds.
 CollectionData setDeckCount(
   CollectionData data,
   String deckId,
   String cardId,
-  int count,
-) {
+  int count, {
+  bool side = false,
+}) {
   final deck = data.decks.firstWhere((d) => d.id == deckId);
-  final available = freeCopies(data, cardId) + (deck.cards[cardId] ?? 0);
-  if (count > available) {
+  final now = (side ? deck.side : deck.cards)[cardId] ?? 0;
+  final added = count - now;
+  if (added > freeCopies(data, cardId)) {
     throw const LibraryError('No free copy: you own no more of this card.');
   }
-  final cards = {...deck.cards};
-  if (count > 0) {
-    cards[cardId] = count;
-  } else {
-    cards.remove(cardId);
+  if (!side && added > 0) {
+    final egg = isEgg(data, cardId);
+    final total = egg ? eggCount(data, deck) : mainCount(data, deck);
+    final limit = egg ? eggDeckSize : mainDeckSize;
+    if (total + added > limit) {
+      throw LibraryError(
+        egg
+            ? 'The Digi-Egg deck holds $limit cards.'
+            : 'The deck holds $limit cards. Use the side deck.',
+      );
+    }
   }
-  final cover = cards.containsKey(deck.coverCardId) ? deck.coverCardId : null;
-  return _replace(
-    data,
-    Deck(id: deck.id, name: deck.name, cards: cards, coverCardId: cover),
-  );
+  return _replace(data, _with(deck, cardId, count, side: side));
 }
 
 CollectionData setCover(CollectionData data, String deckId, String cardId) {
   final deck = data.decks.firstWhere((d) => d.id == deckId);
   return _replace(
     data,
-    Deck(id: deck.id, name: deck.name, cards: deck.cards, coverCardId: cardId),
+    Deck(
+      id: deck.id,
+      name: deck.name,
+      cards: deck.cards,
+      side: deck.side,
+      coverCardId: cardId,
+    ),
   );
 }
 
-/// Takes cards out of the last decks until none holds more than is owned.
+/// Takes cards out of the last decks, side first, until none holds more than
+/// is owned.
 CollectionData trimDecks(CollectionData data, String cardId) {
   var result = data;
-  for (final deck in data.decks.reversed) {
-    final short = -freeCopies(result, cardId);
-    final held = deck.cards[cardId] ?? 0;
-    if (short <= 0 || held == 0) continue;
-    final keep = held > short ? held - short : 0;
-    final cards = {...deck.cards};
-    if (keep > 0) {
-      cards[cardId] = keep;
-    } else {
-      cards.remove(cardId);
+  for (final id in [for (final d in data.decks.reversed) d.id]) {
+    for (final side in [true, false]) {
+      final short = -freeCopies(result, cardId);
+      final deck = result.decks.firstWhere((d) => d.id == id);
+      final held = (side ? deck.side : deck.cards)[cardId] ?? 0;
+      if (short <= 0 || held == 0) continue;
+      final keep = held > short ? held - short : 0;
+      result = _replace(result, _with(deck, cardId, keep, side: side));
     }
-    result = _replace(
-      result,
-      Deck(
-        id: deck.id,
-        name: deck.name,
-        cards: cards,
-        coverCardId: cards.containsKey(deck.coverCardId)
-            ? deck.coverCardId
-            : null,
-      ),
-    );
   }
   return result;
+}
+
+Deck _with(Deck deck, String cardId, int count, {required bool side}) {
+  Map<String, int> changed(Map<String, int> from) {
+    final map = {...from};
+    if (count > 0) {
+      map[cardId] = count;
+    } else {
+      map.remove(cardId);
+    }
+    return map;
+  }
+
+  final cards = side ? deck.cards : changed(deck.cards);
+  return Deck(
+    id: deck.id,
+    name: deck.name,
+    cards: cards,
+    side: side ? changed(deck.side) : deck.side,
+    coverCardId: cards.containsKey(deck.coverCardId) ? deck.coverCardId : null,
+  );
 }
 
 CollectionData _replace(CollectionData data, Deck deck) => data.copyWith(
