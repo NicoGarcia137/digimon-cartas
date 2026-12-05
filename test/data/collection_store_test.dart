@@ -1,0 +1,85 @@
+import 'dart:io';
+
+import 'package:digimon_cartas/data/collection_store.dart';
+import 'package:digimon_cartas/domain/container.dart';
+import 'package:digimon_cartas/domain/routing.dart';
+import 'package:digimon_cartas/domain/sale.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late Directory dir;
+  late CollectionStore store;
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('collection_store');
+    store = CollectionStore(File('${dir.path}/collection.json'));
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  test('a missing file loads as an empty collection', () async {
+    final data = await store.load();
+    expect(data.containers, isEmpty);
+    expect(data.entries, isEmpty);
+  });
+
+  test('everything saved is loaded back', () async {
+    await store.save(
+      const CollectionData(
+        containers: [
+          StorageContainer.folder(
+            id: 'p',
+            name: 'Premium',
+            capacity: 480,
+            pocketsPerPage: 12,
+          ),
+          StorageContainer.box(id: 'x', name: 'Xros Heart'),
+        ],
+        rules: [
+          RoutingRule(
+            field: RuleField.trait,
+            value: 'Xros Heart',
+            containerId: 'x',
+          ),
+        ],
+        overrides: {'BT10-008': 'p'},
+        saleDecisions: {
+          'BT1-010': SaleDecision.sell('price'),
+          'BT1-011': SaleDecision.keep(),
+        },
+        entries: [
+          Entry(
+            cardId: 'BT1-010',
+            containerId: 'p',
+            slot: 3,
+            count: 7,
+            group: 'rk',
+          ),
+          Entry(cardId: 'BT10-008', containerId: 'x', count: 20, group: 'x'),
+        ],
+      ),
+    );
+
+    final data = await store.load();
+    expect(data.containers.map((c) => (c.id, c.capacity, c.pocketsPerPage)), [
+      ('p', 480, 12),
+      ('x', 400, null),
+    ]);
+    expect(data.containers.first.name, 'Premium');
+    expect(data.rules.single.field, RuleField.trait);
+    expect(data.rules.single.containerId, 'x');
+    expect(data.overrides, {'BT10-008': 'p'});
+    expect(data.saleDecisions['BT1-010']!.sell, isTrue);
+    expect(data.saleDecisions['BT1-010']!.note, 'price');
+    expect(data.saleDecisions['BT1-011']!.sell, isFalse);
+    expect(data.entries.map((e) => (e.cardId, e.slot, e.count, e.group)), [
+      ('BT1-010', 3, 7, 'rk'),
+      ('BT10-008', null, 20, 'x'),
+    ]);
+  });
+
+  test('a damaged file fails to load and is left untouched', () async {
+    store.file.writeAsStringSync('{broken');
+    await expectLater(store.load(), throwsFormatException);
+    expect(store.file.readAsStringSync(), '{broken');
+  });
+}
