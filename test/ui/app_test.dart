@@ -1,0 +1,96 @@
+import 'dart:io';
+
+import 'package:digimon_cartas/data/card_catalog.dart';
+import 'package:digimon_cartas/data/collection_store.dart';
+import 'package:digimon_cartas/domain/container.dart';
+import 'package:digimon_cartas/domain/routing.dart';
+import 'package:digimon_cartas/ui/app.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Keeps data in memory, since widget tests cannot wait on real files.
+class MemoryStore extends CollectionStore {
+  MemoryStore(this.data) : super(File('unused'));
+
+  CollectionData data;
+
+  @override
+  Future<CollectionData> load() async => data;
+
+  @override
+  Future<void> save(CollectionData next) async => data = next;
+}
+
+void main() {
+  testWidgets('adding a card shows where to put it and lists it', (
+    tester,
+  ) async {
+    final store = MemoryStore(
+      const CollectionData(
+        containers: [
+          StorageContainer.folder(
+            id: 'rk',
+            name: 'Royal Knights',
+            capacity: 480,
+            pocketsPerPage: 12,
+          ),
+        ],
+        fallbackContainerId: 'rk',
+      ),
+    );
+    await tester.pumpWidget(
+      DigimonApp(
+        store: store,
+        findVersions: (_) async => const [
+          CardVersion(
+            id: '1',
+            card: CardInfo(code: 'EX13-060', name: 'Alphamon'),
+            label: 'Alphamon',
+            prices: [Price(printing: 'Foil', market: 5, median: 6)],
+          ),
+        ],
+        arsPerUsd: () async => 1000,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'EX13-060');
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ARS 5000'), findsOneWidget);
+
+    await tester.tap(find.text('Alphamon'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Put it in: Royal Knights, page 1, pocket 1'),
+      findsOneWidget,
+    );
+    expect(store.data.entries.single.count, 1);
+
+    await tester.tap(find.text('Collection'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 x Alphamon'), findsOneWidget);
+  });
+
+  testWidgets('a new box can be created in Setup', (tester) async {
+    final store = MemoryStore(const CollectionData());
+    await tester.pumpWidget(
+      DigimonApp(
+        store: store,
+        findVersions: (_) async => const [],
+        arsPerUsd: () async => 1000,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Setup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add folder or box'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Xros Heart');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.data.containers.single.name, 'Xros Heart');
+  });
+}

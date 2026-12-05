@@ -42,6 +42,20 @@ void main() {
           ),
         ],
         overrides: {'BT10-008': 'p'},
+        fallbackContainerId: 'x',
+        saleContainerId: 'p',
+        saleThresholdUsd: 5,
+        cards: {
+          'BT1-010': StoredCard(
+            card: CardInfo(
+              code: 'BT1-010',
+              name: 'Agumon',
+              traits: ['Reptile'],
+            ),
+            label: 'Agumon',
+            marketUsd: 0.25,
+          ),
+        },
         saleDecisions: {
           'BT1-010': SaleDecision.sell('price'),
           'BT1-011': SaleDecision.keep(),
@@ -68,6 +82,11 @@ void main() {
     expect(data.rules.single.field, RuleField.trait);
     expect(data.rules.single.containerId, 'x');
     expect(data.overrides, {'BT10-008': 'p'});
+    expect(data.fallbackContainerId, 'x');
+    expect(data.saleContainerId, 'p');
+    expect(data.saleThresholdUsd, 5);
+    expect(data.cards['BT1-010']!.card.traits, ['Reptile']);
+    expect(data.cards['BT1-010']!.marketUsd, 0.25);
     expect(data.saleDecisions['BT1-010']!.sell, isTrue);
     expect(data.saleDecisions['BT1-010']!.note, 'price');
     expect(data.saleDecisions['BT1-011']!.sell, isFalse);

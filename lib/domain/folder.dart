@@ -37,11 +37,15 @@ class NoRoom extends AddResult {
 
 /// Places cards in a folder, keeping each group on its own pages.
 class Folder {
-  Folder(this.spec) : assert(spec.pocketsPerPage != null);
+  Folder(this.spec, {this.splitFullPockets = false})
+    : assert(spec.pocketsPerPage != null);
 
   static const maxCopiesPerPocket = 7;
 
   final StorageContainer spec;
+
+  /// Starts another pocket instead of reporting [Excess], as a sale folder does.
+  final bool splitFullPockets;
 
   /// Occupied pockets, keyed by slot.
   final Map<int, Pocket> pockets = {};
@@ -50,7 +54,10 @@ class Folder {
   AddResult add(String cardId, {required String group}) {
     for (final MapEntry(key: slot, value: pocket) in pockets.entries) {
       if (pocket.cardId != cardId) continue;
-      if (pocket.count >= maxCopiesPerPocket) return const Excess();
+      if (pocket.count >= maxCopiesPerPocket) {
+        if (splitFullPockets) continue;
+        return const Excess();
+      }
       pockets[slot] = Pocket(
         cardId: cardId,
         group: pocket.group,

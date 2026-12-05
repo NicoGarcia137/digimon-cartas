@@ -1,0 +1,129 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/card_catalog.dart';
+import '../data/collection_store.dart';
+import 'add_page.dart';
+import 'collection_page.dart';
+import 'setup_page.dart';
+
+typedef FindVersions = Future<List<CardVersion>> Function(String code);
+
+/// Saves a change and then shows it; a failed save leaves the screen as it was.
+typedef Apply = Future<void> Function(CollectionData data);
+
+class DigimonApp extends StatefulWidget {
+  const DigimonApp({
+    super.key,
+    required this.store,
+    required this.findVersions,
+    required this.arsPerUsd,
+  });
+
+  final CollectionStore store;
+  final FindVersions findVersions;
+  final Future<double> Function() arsPerUsd;
+
+  @override
+  State<DigimonApp> createState() => _DigimonAppState();
+}
+
+class _DigimonAppState extends State<DigimonApp> {
+  CollectionData? _data;
+  String? _loadError;
+  double? _rate;
+  var _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await widget.store.load();
+      setState(() => _data = data);
+    } on Exception catch (error) {
+      setState(() => _loadError = '$error');
+      return;
+    }
+    try {
+      final rate = await widget.arsPerUsd();
+      if (mounted) setState(() => _rate = rate);
+    } on Exception {
+      // Prices stay in USD without a rate.
+    }
+  }
+
+  Future<void> _apply(CollectionData data) async {
+    await widget.store.save(data);
+    setState(() => _data = data);
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Digimon Cards',
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepOrange),
+    ),
+    home: _home(),
+  );
+
+  Widget _home() {
+    final data = _data;
+    if (data == null) {
+      return Scaffold(
+        body: Center(
+          child: _loadError == null
+              ? const CircularProgressIndicator()
+              : Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'Your collection could not be read. Nothing was changed.'
+                    '\n\n$_loadError',
+                  ),
+                ),
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(const ['Add card', 'Collection', 'Setup'][_tab]),
+      ),
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          AddPage(
+            data: data,
+            apply: _apply,
+            findVersions: widget.findVersions,
+            arsPerUsd: _rate,
+          ),
+          CollectionPage(
+            data: data,
+            apply: _apply,
+            findVersions: widget.findVersions,
+            arsPerUsd: _rate,
+          ),
+          SetupPage(data: data, apply: _apply),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (tab) => setState(() => _tab = tab),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.add), label: 'Add'),
+          NavigationDestination(icon: Icon(Icons.style), label: 'Collection'),
+          NavigationDestination(icon: Icon(Icons.settings), label: 'Setup'),
+        ],
+      ),
+    );
+  }
+}
+
+String priceText(double? usd, double? arsPerUsd) {
+  if (usd == null) return '-';
+  final dollars = 'US\$${usd.toStringAsFixed(2)}';
+  if (arsPerUsd == null) return dollars;
+  return '$dollars / ARS ${(usd * arsPerUsd).toStringAsFixed(0)}';
+}

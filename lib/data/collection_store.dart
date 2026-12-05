@@ -24,6 +24,23 @@ class Entry {
   final int? slot;
 }
 
+/// Card details kept with the collection, so it can be read offline.
+class StoredCard {
+  const StoredCard({
+    required this.card,
+    required this.label,
+    this.imageUrl,
+    this.marketUsd,
+    this.medianUsd,
+  });
+
+  final CardInfo card;
+  final String label;
+  final String? imageUrl;
+  final double? marketUsd;
+  final double? medianUsd;
+}
+
 /// Everything the user owns and has configured.
 class CollectionData {
   const CollectionData({
@@ -32,6 +49,10 @@ class CollectionData {
     this.overrides = const {},
     this.saleDecisions = const {},
     this.entries = const [],
+    this.cards = const {},
+    this.fallbackContainerId,
+    this.saleContainerId,
+    this.saleThresholdUsd,
   });
 
   final List<StorageContainer> containers;
@@ -44,6 +65,38 @@ class CollectionData {
   final Map<String, SaleDecision> saleDecisions;
 
   final List<Entry> entries;
+
+  /// Keyed by card version id.
+  final Map<String, StoredCard> cards;
+
+  /// Where cards without a matching rule go.
+  final String? fallbackContainerId;
+  final String? saleContainerId;
+  final double? saleThresholdUsd;
+
+  CollectionData copyWith({
+    List<StorageContainer>? containers,
+    List<RoutingRule>? rules,
+    Map<String, String>? overrides,
+    Map<String, SaleDecision>? saleDecisions,
+    List<Entry>? entries,
+    Map<String, StoredCard>? cards,
+    String? fallbackContainerId,
+    String? saleContainerId,
+    double? Function()? saleThresholdUsd,
+  }) => CollectionData(
+    containers: containers ?? this.containers,
+    rules: rules ?? this.rules,
+    overrides: overrides ?? this.overrides,
+    saleDecisions: saleDecisions ?? this.saleDecisions,
+    entries: entries ?? this.entries,
+    cards: cards ?? this.cards,
+    fallbackContainerId: fallbackContainerId ?? this.fallbackContainerId,
+    saleContainerId: saleContainerId ?? this.saleContainerId,
+    saleThresholdUsd: saleThresholdUsd == null
+        ? this.saleThresholdUsd
+        : saleThresholdUsd(),
+  );
 }
 
 /// Keeps the collection in one JSON file on the phone.
@@ -89,6 +142,21 @@ class CollectionStore {
         {'field': r.field.name, 'value': r.value, 'containerId': r.containerId},
     ],
     'overrides': data.overrides,
+    'fallbackContainerId': data.fallbackContainerId,
+    'saleContainerId': data.saleContainerId,
+    'saleThresholdUsd': data.saleThresholdUsd,
+    'cards': {
+      for (final MapEntry(:key, :value) in data.cards.entries)
+        key: {
+          'code': value.card.code,
+          'name': value.card.name,
+          'traits': value.card.traits,
+          'label': value.label,
+          'imageUrl': value.imageUrl,
+          'marketUsd': value.marketUsd,
+          'medianUsd': value.medianUsd,
+        },
+    },
     'saleDecisions': {
       for (final MapEntry(:key, :value) in data.saleDecisions.entries)
         key: {'sell': value.sell, 'note': value.note},
@@ -130,6 +198,24 @@ class CollectionStore {
         ),
     ],
     overrides: Map<String, String>.from(json['overrides'] as Map),
+    fallbackContainerId: json['fallbackContainerId'] as String?,
+    saleContainerId: json['saleContainerId'] as String?,
+    saleThresholdUsd: (json['saleThresholdUsd'] as num?)?.toDouble(),
+    cards: {
+      for (final MapEntry(:key, :value)
+          in (json['cards'] as Map<String, dynamic>? ?? const {}).entries)
+        key: StoredCard(
+          card: CardInfo(
+            code: value['code'] as String,
+            name: value['name'] as String,
+            traits: List<String>.from(value['traits'] as List),
+          ),
+          label: value['label'] as String,
+          imageUrl: value['imageUrl'] as String?,
+          marketUsd: (value['marketUsd'] as num?)?.toDouble(),
+          medianUsd: (value['medianUsd'] as num?)?.toDouble(),
+        ),
+    },
     saleDecisions: {
       for (final MapEntry(:key, :value)
           in (json['saleDecisions'] as Map<String, dynamic>).entries)

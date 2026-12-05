@@ -1,0 +1,126 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../app/library.dart';
+import '../data/collection_store.dart';
+import 'app.dart';
+
+class CollectionPage extends StatefulWidget {
+  const CollectionPage({
+    super.key,
+    required this.data,
+    required this.apply,
+    required this.findVersions,
+    required this.arsPerUsd,
+  });
+
+  final CollectionData data;
+  final Apply apply;
+  final FindVersions findVersions;
+  final double? arsPerUsd;
+
+  @override
+  State<CollectionPage> createState() => _CollectionPageState();
+}
+
+class _CollectionPageState extends State<CollectionPage> {
+  var _query = '';
+  var _refreshing = false;
+
+  Future<void> _run(CollectionData Function() change) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.apply(change());
+    } on LibraryError catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } on Exception {
+      messenger.showSnackBar(const SnackBar(content: Text('Could not save.')));
+    }
+  }
+
+  Future<void> _refreshPrices() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _refreshing = true);
+    try {
+      final codes = {for (final c in widget.data.cards.values) c.card.code};
+      final versions = [
+        for (final code in codes) ...await widget.findVersions(code),
+      ];
+      // Read widget.data again: it may have changed while downloading.
+      await widget.apply(updatePrices(widget.data, versions));
+    } on Exception {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not update prices.')),
+      );
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final wanted = _query.trim().toLowerCase();
+    final shown = [
+      for (final entry in data.entries)
+        if (data.cards[entry.cardId] case final stored?
+            when '${stored.card.code} ${stored.label}'.toLowerCase().contains(
+              wanted,
+            ))
+          (entry, stored),
+    ];
+    final total = data.entries.fold(
+      0.0,
+      (sum, e) => sum + (data.cards[e.cardId]?.marketUsd ?? 0) * e.count,
+    );
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        TextField(
+          decoration: const InputDecoration(
+            labelText: 'Search by name or code',
+          ),
+          onChanged: (value) => setState(() => _query = value),
+        ),
+        ListTile(
+          title: Text('Total market ${priceText(total, widget.arsPerUsd)}'),
+          trailing: IconButton(
+            tooltip: 'Update prices',
+            icon: const Icon(Icons.refresh),
+            onPressed: _refreshing || data.cards.isEmpty
+                ? null
+                : _refreshPrices,
+          ),
+        ),
+        if (_refreshing) const LinearProgressIndicator(),
+        for (final (entry, stored) in shown)
+          ListTile(
+            title: Text('${entry.count} x ${stored.label}'),
+            subtitle: Text(
+              '${stored.card.code} - '
+              '${describePlace(data, entry.containerId, entry.slot)}\n'
+              'Market ${priceText(stored.marketUsd, widget.arsPerUsd)}\n'
+              'Median ${priceText(stored.medianUsd, widget.arsPerUsd)}',
+            ),
+            trailing: PopupMenuButton<String>(
+              onSelected: (action) => _run(
+                () => action == 'sell'
+                    ? moveToSale(widget.data, entry.cardId, '')
+                    : removeCopy(widget.data, entry),
+              ),
+              itemBuilder: (_) => [
+                if (entry.containerId != data.saleContainerId)
+                  const PopupMenuItem(
+                    value: 'sell',
+                    child: Text('Move all copies to sale'),
+                  ),
+                const PopupMenuItem(
+                  value: 'remove',
+                  child: Text('Remove one copy'),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
